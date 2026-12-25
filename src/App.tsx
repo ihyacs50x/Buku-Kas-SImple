@@ -231,14 +231,36 @@ export default function App() {
         err && typeof err === 'object' && 'code' in err
           ? String((err as { code: unknown }).code)
           : '';
-      if (code === 'auth/popup-closed-by-user') {
+      console.error('Firebase Auth sign-in error:', code, err);
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         setAuthError('');
       } else if (code === 'auth/popup-blocked') {
         setAuthError(
           'Jendela login diblokir oleh browser. Izinkan pop-up untuk situs ini lalu coba lagi.',
         );
+      } else if (code === 'auth/unauthorized-domain') {
+        const host = window.location.hostname || 'domain ini';
+        setAuthError(
+          `Domain "${host}" belum diizinkan di Firebase Authentication. Tambahkan "${host}" ke Authorized domains di Firebase Console (Authentication → Settings → Authorized domains).`,
+        );
+      } else if (code === 'auth/operation-not-allowed') {
+        setAuthError(
+          'Metode login Google belum diaktifkan di Firebase Console (Authentication → Sign-in method).',
+        );
+      } else if (code === 'auth/network-request-failed') {
+        setAuthError(
+          'Koneksi jaringan gagal saat menghubungi layanan login Google. Periksa internet atau ekstensi pemblokir lalu coba lagi.',
+        );
+      } else if (code === 'auth/api-key-not-valid.-please-pass-a-valid-api-key.') {
+        setAuthError(
+          'Kunci API Firebase tidak valid atau dibatasi domainnya di Google Cloud Console.',
+        );
       } else {
-        setAuthError('Gagal masuk dengan akun Google. Silakan coba kembali.');
+        setAuthError(
+          code
+            ? `Gagal masuk dengan akun Google (${code}). Silakan coba kembali.`
+            : 'Gagal masuk dengan akun Google. Silakan coba kembali.',
+        );
       }
     } finally {
       setIsSigningIn(false);
