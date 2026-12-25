@@ -1,0 +1,303 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Download, Upload, X } from 'lucide-react';
+import {
+  AllocationRatios,
+  BackupPayloadV1,
+  TransactionRecord,
+} from '../types/cashbook';
+import {
+  downloadBackupFile,
+  parseBackupJson,
+  ParsedBackupPreview,
+} from '../lib/backupJson';
+
+interface BackupModalProps {
+  open: boolean;
+  transactions: TransactionRecord[];
+  allocation: AllocationRatios;
+  onClose: () => void;
+  onImport: (
+    payload: BackupPayloadV1,
+    mode: 'merge' | 'replace',
+  ) => Promise<{ imported: number; deleted: number }>;
+}
+
+export function BackupModal({
+  open,
+  transactions,
+  allocation,
+  onClose,
+  onImport,
+}: BackupModalProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState<ParsedBackupPreview | null>(null);
+  const [selectedFileName, setSelectedFileName] = useState('');
+  const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge');
+  const [isImporting, setIsImporting] = useState(false);
+  const [status, setStatus] = useState<{ text: string; type: '' | 'error' | 'success' }>({
+    text: '',
+    type: '',
+  });
+
+  useEffect(() => {
+    if (!open) {
+      setPreview(null);
+      setSelectedFileName('');
+      setImportMode('merge');
+      setStatus({ text: '', type: '' });
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const handleExport = () => {
+    try {
+      const fileName = downloadBackupFile(transactions, allocation);
+      setStatus({
+        text: `Cadangan berhasil diunduh: ${fileName} (${transactions.length} transaksi).`,
+        type: 'success',
+      });
+    } catch (err) {
+      setStatus({
+        text: err instanceof Error ? err.message : 'Gagal mengekspor cadangan JSON.',
+        type: 'error',
+      });
+    }
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSelectedFileName(file.name);
+    setStatus({ text: '', type: '' });
+
+    try {
+      const text = await file.text();
+      const parsed = parseBackupJson(text);
+      setPreview(parsed);
+      if (!parsed.valid) {
+        setStatus({ text: parsed.error, type: 'error' });
+      }
+    } catch {
+      setPreview(null);
+      setStatus({ text: 'Tidak dapat membaca file yang dipilih.', type: 'error' });
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleExecuteImport = async () => {
+    if (!preview || !preview.valid || !preview.payload || isImporting) return;
+    setIsImporting(true);
+    setStatus({ text: 'Memproses impor data ke cloud...', type: '' });
+
+    try {
+      const result = await onImport(preview.payload, importMode);
+      const desc =
+        importMode === 'replace'
+          ? `Berhasil mengganti data (${result.deleted} lama dihapus, ${result.imported} baru diimpor).`
+          : `Berhasil menggabungkan ${result.imported} transaksi baru ke buku kas Anda.`;
+      setStatus({ text: desc, type: 'success' });
+      setPreview(null);
+      setSelectedFileName('');
+    } catch (err) {
+      setStatus({
+        text: err instanceof Error ? err.message : 'Gagal mengimpor cadangan JSON.',
+        type: 'error',
+      });
+    } finally {
+      setIsImporting(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="backupModalTitle"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="w-full max-w-lg bg-white border border-slate-200 rounded-[10px] overflow-hidden max-h-[90vh] flex flex-col">
+        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4 shrink-0">
+          <h2 id="backupModalTitle" className="text-[15px] font-semibold text-slate-900">
+            Cadangan &amp; Pemulihan JSON
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup dialog cadangan"
+            className="w-8 h-8 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 inline-flex items-center justify-center cursor-pointer"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="p-5 flex flex-col gap-5 overflow-y-auto">
+          {/* Export section */}
+          <div className="flex flex-col gap-2.5">
+            <h3 className="text-sm font-semibold text-slate-900">Ekspor Cadangan</h3>
+            <p className="text-[13.5px] text-slate-600 leading-relaxed">
+              Unduh seluruh transaksi Kas Keluarga, Kas Usaha ({transactions.length} baris), dan
+              pengaturan persentase alokasi ({allocation.donatesPct}/{allocation.investsPct}/
+              {allocation.wantsPct}/{allocation.needsPct}) ke file <code className="font-mono text-xs">.json</code>.
+            </p>
+            <div>
+              <button
+                type="button"
+                onClick={handleExport}
+                className="h-10 px-4 rounded-lg bg-[#0f766e] text-white text-sm font-semibold hover:bg-[#115e59] inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Download className="w-4 h-4" aria-hidden="true" />
+                <span>Unduh File JSON</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="border-t border-slate-200 pt-5 flex flex-col gap-3">
+            <h3 className="text-sm font-semibold text-slate-900">Impor dari File JSON</h3>
+            <p className="text-[13.5px] text-slate-600 leading-relaxed">
+              Pilih file cadangan sebelumnya untuk memulihkan atau menggabungkan catatan ke akun Anda.
+            </p>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={handleFileChange}
+              className="hidden"
+            />
+
+            <div className="flex items-center gap-3 flex-wrap">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isImporting}
+                className="h-10 px-4 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium hover:bg-slate-100 disabled:opacity-60 inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Upload className="w-4 h-4" aria-hidden="true" />
+                <span>Pilih File JSON</span>
+              </button>
+              {selectedFileName && (
+                <span className="text-xs text-slate-500 truncate max-w-[260px]">
+                  {selectedFileName}
+                </span>
+              )}
+            </div>
+
+            {preview && preview.valid && (
+              <div className="rounded-lg bg-slate-100 border border-slate-200 p-3.5 flex flex-col gap-3 text-[13px]">
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-slate-700">
+                  <span>
+                    Valid: <strong className="font-mono tabular-nums text-slate-900">{preview.validCount}</strong>
+                  </span>
+                  <span>
+                    Keluarga: <strong className="font-mono tabular-nums text-slate-900">{preview.kasKeluargaCount}</strong>
+                  </span>
+                  <span>
+                    Usaha: <strong className="font-mono tabular-nums text-slate-900">{preview.kasUsahaCount}</strong>
+                  </span>
+                  {preview.skippedCount > 0 && (
+                    <span className="text-[#b91c1c]">
+                      Dilewati: <strong className="font-mono tabular-nums">{preview.skippedCount}</strong>
+                    </span>
+                  )}
+                </div>
+
+                {preview.skippedReasons.length > 0 && (
+                  <ul className="list-disc pl-4 text-xs text-[#991b1b] space-y-0.5">
+                    {preview.skippedReasons.map((reason, idx) => (
+                      <li key={idx}>{reason}</li>
+                    ))}
+                  </ul>
+                )}
+
+                <div className="flex flex-col gap-2 pt-2 border-t border-slate-200">
+                  <label className="flex items-start gap-2 cursor-pointer text-slate-700">
+                    <input
+                      type="radio"
+                      name="importMode"
+                      value="merge"
+                      checked={importMode === 'merge'}
+                      onChange={() => setImportMode('merge')}
+                      className="mt-1 accent-[#0f766e]"
+                    />
+                    <span>
+                      <strong>Gabungkan</strong> — Tambahkan transaksi dari file tanpa menghapus data saat ini.
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2 cursor-pointer text-slate-700">
+                    <input
+                      type="radio"
+                      name="importMode"
+                      value="replace"
+                      checked={importMode === 'replace'}
+                      onChange={() => setImportMode('replace')}
+                      className="mt-1 accent-[#b91c1c]"
+                    />
+                    <span>
+                      <strong>Ganti semua data</strong> — Hapus seluruh transaksi lama di akun ini lalu ganti dengan isi file.
+                    </span>
+                  </label>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPreview(null);
+                      setSelectedFileName('');
+                    }}
+                    className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-slate-700 text-[13px] font-medium hover:bg-slate-50 cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExecuteImport}
+                    disabled={isImporting || preview.validCount === 0}
+                    className={`h-9 px-4 rounded-lg text-white text-[13px] font-semibold disabled:opacity-50 cursor-pointer ${
+                      importMode === 'replace'
+                        ? 'bg-[#b91c1c] hover:bg-[#991b1b]'
+                        : 'bg-[#0f766e] hover:bg-[#115e59]'
+                    }`}
+                  >
+                    {isImporting
+                      ? 'Mengimpor...'
+                      : importMode === 'replace'
+                        ? 'Ganti & Impor'
+                        : 'Impor Sekarang'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {status.text && (
+            <p
+              role="status"
+              aria-live="polite"
+              className={`text-[13.5px] font-medium ${
+                status.type === 'error'
+                  ? 'text-[#b91c1c]'
+                  : status.type === 'success'
+                    ? 'text-[#15803d]'
+                    : 'text-slate-600'
+              }`}
+            >
+              {status.text}
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

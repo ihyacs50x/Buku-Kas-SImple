@@ -1,0 +1,172 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened helper primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidPct(val) {
+      return val is int && val >= 0 && val <= 100;
+    }
+
+    function isValidAmount(val) {
+      return (val is int || val is float) && val >= 0 && val <= 999999999999;
+    }
+
+    function isValidCategory(val) {
+      return val == null || val in ['donates', 'invests', 'wants', 'needs'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && isValidString(data.displayName, 0, 120)
+        && isValidString(data.photoURL, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAllocation(data, userId) {
+      return data.keys().hasAll(['ownerId', 'donatesPct', 'investsPct', 'wantsPct', 'needsPct', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'donatesPct', 'investsPct', 'wantsPct', 'needsPct', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidPct(data.donatesPct)
+        && isValidPct(data.investsPct)
+        && isValidPct(data.wantsPct)
+        && isValidPct(data.needsPct)
+        && (data.donatesPct + data.investsPct + data.wantsPct + data.needsPct) == 100
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.keys().hasAll(['ownerId', 'sheet', 'tanggal', 'keterangan', 'category', 'masuk', 'keluar', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'sheet', 'tanggal', 'keterangan', 'category', 'masuk', 'keluar', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.sheet in ['kasKeluarga', 'kasUsaha']
+        && isValidString(data.tanggal, 10, 10)
+        && data.tanggal.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && isValidString(data.keterangan, 1, 240)
+        && isValidCategory(data.category)
+        && isValidAmount(data.masuk)
+        && isValidAmount(data.keluar)
+        && (data.masuk > 0 || data.keluar > 0)
+        && (data.sheet != 'kasUsaha' || data.category == null)
+        && (!(data.sheet == 'kasKeluarga' && data.keluar > 0) || data.category in ['donates', 'invests', 'wants', 'needs'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection: /users/{userId}
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+
+      // Subcollection: /users/{userId}/settings/{settingId}
+      match /settings/{settingId} {
+        allow get: if isVerified() && isValidId(userId) && settingId == 'allocation' && isOwner(userId);
+        allow list: if false;
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && settingId == 'allocation'
+          && isOwner(userId)
+          && isValidAllocation(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && settingId == 'allocation'
+          && isOwner(userId)
+          && isValidAllocation(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['donatesPct', 'investsPct', 'wantsPct', 'needsPct', 'updatedAt']);
+
+        allow delete: if isVerified() && isValidId(userId) && settingId == 'allocation' && isOwner(userId);
+      }
+
+      // Subcollection: /users/{userId}/transactions/{txId}
+      match /transactions/{txId} {
+        allow get: if isVerified() && isValidId(userId) && isValidId(txId) && isOwner(userId);
+        allow list: if isVerified() && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(txId)
+          && isOwner(userId)
+          && isValidTransaction(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(txId)
+          && isOwner(userId)
+          && isValidTransaction(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['sheet', 'tanggal', 'keterangan', 'category', 'masuk', 'keluar', 'updatedAt']);
+
+        allow delete: if isVerified() && isValidId(userId) && isValidId(txId) && isOwner(userId);
+      }
+    }
+  }
+}

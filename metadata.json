@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix Buku Kas Usaha \u0026 Keluarga",
+  "description": "Aplikasi publik untuk mengelola Kas Keluarga dan Kas Usaha pribadi di cloud dengan login Google, edit/hapus transaksi, pengaturan alokasi 10/20/30/40, cadangan JSON, dan rekap PDF.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

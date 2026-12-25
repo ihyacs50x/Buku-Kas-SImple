@@ -1,0 +1,165 @@
+import {
+  ALLOC_CATEGORIES,
+  AllocationCategoryKey,
+  AllocationCategoryMeta,
+  AllocationRatios,
+  DATE_PATTERN,
+  TransactionRecord,
+  TransactionWithBalance,
+  VALID_CATEGORIES,
+} from '../types/cashbook';
+
+const idrFormatter = new Intl.NumberFormat('id-ID', {
+  maximumFractionDigits: 0,
+});
+
+const pctFormatter = new Intl.NumberFormat('id-ID', {
+  maximumFractionDigits: 1,
+});
+
+const dateFormatter = new Intl.DateTimeFormat('id-ID', {
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+});
+
+const ALLOC_TAG_RE = /^\s*\[(donates|invests|wants|needs)\]\s*/i;
+
+export function formatRupiah(amount: number): string {
+  const n = Math.round(Number(amount) || 0);
+  if (n < 0) {
+    return `-Rp ${idrFormatter.format(Math.abs(n))}`;
+  }
+  return `Rp ${idrFormatter.format(n)}`;
+}
+
+export function formatMoneyDigits(raw: string): string {
+  const digits = raw.replace(/[^0-9]/g, '');
+  if (!digits) return '';
+  const num = Number(digits);
+  if (!Number.isFinite(num)) return '';
+  return idrFormatter.format(num);
+}
+
+export function parseMoneyDigits(formatted: string): number {
+  const digits = formatted.replace(/[^0-9]/g, '');
+  if (!digits) return 0;
+  const num = Number(digits);
+  return Number.isFinite(num) ? Math.min(num, 999999999999) : 0;
+}
+
+export function formatPct(value: number): string {
+  const n = Number(value) || 0;
+  return `${pctFormatter.format(n)}%`;
+}
+
+export function getTodayLocalISO(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getMonthStartLocalISO(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}-01`;
+}
+
+export function formatDateDisplay(raw: string): string {
+  const text = String(raw || '').trim();
+  if (!text) return '—';
+  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (match) {
+    const dt = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    if (!Number.isNaN(dt.getTime())) {
+      return dateFormatter.format(dt);
+    }
+  }
+  return text;
+}
+
+export function isValidCalendarDate(ymd: string): boolean {
+  if (!DATE_PATTERN.test(ymd)) return false;
+  const [y, m, d] = ymd.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+}
+
+export function isAllocationCategory(value: unknown): value is AllocationCategoryKey {
+  return (
+    typeof value === 'string' &&
+    (VALID_CATEGORIES as readonly string[]).includes(value)
+  );
+}
+
+export function getCategoryMeta(
+  key: AllocationCategoryKey | null | undefined,
+): AllocationCategoryMeta | null {
+  if (!key) return null;
+  return ALLOC_CATEGORIES.find((cat) => cat.key === key) || null;
+}
+
+export function parseCategoryFromText(text: string): AllocationCategoryKey | null {
+  const match = String(text || '').match(ALLOC_TAG_RE);
+  if (!match) return null;
+  const lowered = match[1].toLowerCase();
+  return isAllocationCategory(lowered) ? lowered : null;
+}
+
+export function stripCategoryPrefix(text: string): string {
+  return String(text || '').replace(ALLOC_TAG_RE, '');
+}
+
+export function applyCategoryPrefix(
+  text: string,
+  category: AllocationCategoryKey | null,
+): string {
+  const clean = stripCategoryPrefix(text);
+  if (!category) return clean;
+  const meta = getCategoryMeta(category);
+  if (!meta) return clean;
+  return `${meta.tag} ${clean}`;
+}
+
+export function isValidAllocationRatios(ratios: AllocationRatios): boolean {
+  const vals = [
+    ratios.donatesPct,
+    ratios.investsPct,
+    ratios.wantsPct,
+    ratios.needsPct,
+  ];
+  if (vals.some((v) => !Number.isInteger(v) || v < 0 || v > 100)) return false;
+  return vals[0] + vals[1] + vals[2] + vals[3] === 100;
+}
+
+export function sortAndComputeBalances(
+  rows: TransactionRecord[],
+): TransactionWithBalance[] {
+  const sorted = [...rows].sort((a, b) => {
+    if (a.tanggal !== b.tanggal) {
+      return a.tanggal < b.tanggal ? -1 : 1;
+    }
+    if (a.createdAtMs !== b.createdAtMs) {
+      return a.createdAtMs - b.createdAtMs;
+    }
+    return a.id.localeCompare(b.id);
+  });
+
+  let running = 0;
+  return sorted.map((row) => {
+    running += row.masuk - row.keluar;
+    return {
+      ...row,
+      saldo: running,
+    };
+  });
+}
+
+export function getRowCategory(row: TransactionRecord): AllocationCategoryKey | null {
+  if (row.sheet !== 'kasKeluarga') return null;
+  if (row.category && isAllocationCategory(row.category)) return row.category;
+  return parseCategoryFromText(row.keterangan);
+}

@@ -1,0 +1,295 @@
+import { User } from 'firebase/auth';
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import {
+  AllocationCategoryKey,
+  AllocationRatios,
+  BackupPayloadV1,
+  MAX_AMOUNT,
+  MAX_DESCRIPTION_LEN,
+  MAX_DISPLAY_NAME_LEN,
+  MAX_PHOTO_URL_LEN,
+  TransactionInput,
+} from '../types/cashbook';
+import {
+  applyCategoryPrefix,
+  isAllocationCategory,
+  isValidAllocationRatios,
+  isValidCalendarDate,
+  parseCategoryFromText,
+} from './format';
+import { db, handleFirestoreError, OperationType } from './firebase';
+
+function sanitizeString(value: string, maxLen: number): string {
+  return String(value || '').trim().slice(0, maxLen);
+}
+
+function sanitizeAmount(value: number): number {
+  const n = Math.round(Number(value) || 0);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  return Math.min(n, MAX_AMOUNT);
+}
+
+export function validateAndSanitizeTransaction(input: TransactionInput): {
+  sheet: 'kasKeluarga' | 'kasUsaha';
+  tanggal: string;
+  keterangan: string;
+  category: AllocationCategoryKey | null;
+  masuk: number;
+  keluar: number;
+} {
+  const sheet = input.sheet === 'kasUsaha' ? 'kasUsaha' : 'kasKeluarga';
+  const tanggal = String(input.tanggal || '').trim();
+  if (!isValidCalendarDate(tanggal)) {
+    throw new Error('Format tanggal tidak valid. Gunakan format YYYY-MM-DD.');
+  }
+
+  const masuk = sanitizeAmount(input.masuk);
+  const keluar = sanitizeAmount(input.keluar);
+  if (masuk === 0 && keluar === 0) {
+    throw new Error('Isi minimal salah satu nominal (uang masuk atau uang keluar).');
+  }
+
+  let category: AllocationCategoryKey | null = null;
+  let rawKet = sanitizeString(input.keterangan, MAX_DESCRIPTION_LEN);
+
+  if (sheet === 'kasKeluarga') {
+    const explicitCat =
+      input.category && isAllocationCategory(input.category) ? input.category : null;
+    const textCat = parseCategoryFromText(rawKet);
+    category = explicitCat || textCat || null;
+
+    if (keluar > 0 && !category) {
+      throw new Error(
+        'Pilih jenis pengeluaran (Donates, Invests, Wants, atau Needs) untuk Uang Keluarga Keluar.',
+      );
+    }
+
+    if (category) {
+      rawKet = sanitizeString(applyCategoryPrefix(rawKet, category), MAX_DESCRIPTION_LEN);
+    }
+  } else {
+    category = null;
+  }
+
+  if (!rawKet) {
+    throw new Error('Keterangan wajib diisi.');
+  }
+
+  return {
+    sheet,
+    tanggal,
+    keterangan: rawKet,
+    category,
+    masuk,
+    keluar,
+  };
+}
+
+export async function ensureUserProfile(user: User): Promise<void> {
+  const path = `users/${user.uid}`;
+  const ref = doc(db, 'users', user.uid);
+  const displayName = sanitizeString(user.displayName || '', MAX_DISPLAY_NAME_LEN);
+  const photoURL = sanitizeString(user.photoURL || '', MAX_PHOTO_URL_LEN);
+
+  try {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, {
+        uid: user.uid,
+        displayName,
+        photoURL,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return;
+    }
+
+    const existing = snap.data();
+    if (existing.displayName !== displayName || existing.photoURL !== photoURL) {
+      await updateDoc(ref, {
+        displayName,
+        photoURL,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function saveAllocationSettings(
+  uid: string,
+  ratios: AllocationRatios,
+): Promise<void> {
+  const normalized: AllocationRatios = {
+    donatesPct: Math.round(Number(ratios.donatesPct) || 0),
+    investsPct: Math.round(Number(ratios.investsPct) || 0),
+    wantsPct: Math.round(Number(ratios.wantsPct) || 0),
+    needsPct: Math.round(Number(ratios.needsPct) || 0),
+  };
+
+  if (!isValidAllocationRatios(normalized)) {
+    throw new Error('Total persentase keempat kategori harus tepat 100% (bilangan bulat 0-100).');
+  }
+
+  const path = `users/${uid}/settings/allocation`;
+  const ref = doc(db, 'users', uid, 'settings', 'allocation');
+
+  try {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, {
+        ownerId: uid,
+        donatesPct: normalized.donatesPct,
+        investsPct: normalized.investsPct,
+        wantsPct: normalized.wantsPct,
+        needsPct: normalized.needsPct,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, {
+        donatesPct: normalized.donatesPct,
+        investsPct: normalized.investsPct,
+        wantsPct: normalized.wantsPct,
+        needsPct: normalized.needsPct,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function createTransaction(
+  uid: string,
+  input: TransactionInput,
+): Promise<string> {
+  const clean = validateAndSanitizeTransaction(input);
+  const path = `users/${uid}/transactions`;
+
+  try {
+    const docRef = await addDoc(collection(db, 'users', uid, 'transactions'), {
+      ownerId: uid,
+      sheet: clean.sheet,
+      tanggal: clean.tanggal,
+      keterangan: clean.keterangan,
+      category: clean.category,
+      masuk: clean.masuk,
+      keluar: clean.keluar,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return docRef.id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateTransaction(
+  uid: string,
+  txId: string,
+  input: TransactionInput,
+): Promise<void> {
+  const clean = validateAndSanitizeTransaction(input);
+  const path = `users/${uid}/transactions/${txId}`;
+
+  try {
+    await updateDoc(doc(db, 'users', uid, 'transactions', txId), {
+      sheet: clean.sheet,
+      tanggal: clean.tanggal,
+      keterangan: clean.keterangan,
+      category: clean.category,
+      masuk: clean.masuk,
+      keluar: clean.keluar,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteTransaction(uid: string, txId: string): Promise<void> {
+  const path = `users/${uid}/transactions/${txId}`;
+
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'transactions', txId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+const BATCH_LIMIT = 400;
+
+export async function importBackupBatch(
+  uid: string,
+  backup: BackupPayloadV1,
+  mode: 'merge' | 'replace',
+): Promise<{ imported: number; deleted: number }> {
+  const colPath = `users/${uid}/transactions`;
+  const txCol = collection(db, 'users', uid, 'transactions');
+
+  let deleted = 0;
+
+  try {
+    if (mode === 'replace') {
+      const existingQuery = query(txCol, where('ownerId', '==', uid), limit(2000));
+      const existingSnap = await getDocs(existingQuery);
+      const refsToDelete = existingSnap.docs.map((d) => d.ref);
+
+      for (let i = 0; i < refsToDelete.length; i += BATCH_LIMIT) {
+        const batch = writeBatch(db);
+        const chunk = refsToDelete.slice(i, i + BATCH_LIMIT);
+        for (const r of chunk) {
+          batch.delete(r);
+        }
+        await batch.commit();
+        deleted += chunk.length;
+      }
+    }
+
+    let imported = 0;
+    for (let i = 0; i < backup.transactions.length; i += BATCH_LIMIT) {
+      const batch = writeBatch(db);
+      const chunk = backup.transactions.slice(i, i + BATCH_LIMIT);
+      for (const rawTx of chunk) {
+        const clean = validateAndSanitizeTransaction(rawTx);
+        const newRef = doc(txCol);
+        batch.set(newRef, {
+          ownerId: uid,
+          sheet: clean.sheet,
+          tanggal: clean.tanggal,
+          keterangan: clean.keterangan,
+          category: clean.category,
+          masuk: clean.masuk,
+          keluar: clean.keluar,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+      imported += chunk.length;
+    }
+
+    if (isValidAllocationRatios(backup.allocation)) {
+      await saveAllocationSettings(uid, backup.allocation);
+    }
+
+    return { imported, deleted };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, colPath);
+  }
+}

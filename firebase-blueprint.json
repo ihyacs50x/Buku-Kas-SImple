@@ -1,0 +1,157 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna terdaftar (tanpa menyalin email ke dokumen publik untuk menjaga isolasi PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID pemilik profil.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Nama tampilan pengguna dari akun Google.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "URL foto profil pengguna dari akun Google.",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat profil dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat profil terakhir diperbarui."
+        }
+      },
+      "required": ["uid", "displayName", "photoURL", "createdAt", "updatedAt"]
+    },
+    "AllocationSettings": {
+      "title": "AllocationSettings",
+      "description": "Pengaturan persentase alokasi Kas Keluarga milik pengguna (total wajib 100).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik pengaturan.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "donatesPct": {
+          "type": "integer",
+          "description": "Persentase kategori Donates (0-100)."
+        },
+        "investsPct": {
+          "type": "integer",
+          "description": "Persentase kategori Invests (0-100)."
+        },
+        "wantsPct": {
+          "type": "integer",
+          "description": "Persentase kategori Wants (0-100)."
+        },
+        "needsPct": {
+          "type": "integer",
+          "description": "Persentase kategori Needs (0-100)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pembaruan terakhir."
+        }
+      },
+      "required": ["ownerId", "donatesPct", "investsPct", "wantsPct", "needsPct", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Catatan transaksi Kas Keluarga atau Kas Usaha milik satu pengguna.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik transaksi.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sheet": {
+          "type": "string",
+          "enum": ["kasKeluarga", "kasUsaha"],
+          "description": "Nama buku kas tujuan."
+        },
+        "tanggal": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Tanggal transaksi dalam format YYYY-MM-DD."
+        },
+        "keterangan": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "description": "Uraian transaksi (maksimal 240 karakter)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["donates", "invests", "wants", "needs", null],
+          "description": "Kategori pengeluaran Kas Keluarga (wajib jika kasKeluarga & keluar > 0; null untuk kasUsaha)."
+        },
+        "masuk": {
+          "type": "number",
+          "description": "Nominal uang masuk (>= 0)."
+        },
+        "keluar": {
+          "type": "number",
+          "description": "Nominal uang keluar (>= 0)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat transaksi dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat transaksi terakhir diubah."
+        }
+      },
+      "required": [
+        "ownerId",
+        "sheet",
+        "tanggal",
+        "keterangan",
+        "category",
+        "masuk",
+        "keluar",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil privat setiap pengguna yang terisolasi berdasarkan UID."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AllocationSettings" },
+      "description": "Konfigurasi alokasi persentase Kas Keluarga (dokumen settingId = 'allocation')."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Subkoleksi seluruh catatan transaksi Kas Keluarga dan Kas Usaha milik pengguna."
+    }
+  }
+}

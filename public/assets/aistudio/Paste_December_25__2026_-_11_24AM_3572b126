@@ -1,0 +1,3033 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Buku Kas Usaha &amp; Keluarga</title>
+    <meta
+      name="description"
+      content="Aplikasi satu halaman mandiri untuk mengelola Kas Keluarga dan Kas Usaha pada dua tab Google Sheet terpisah, lengkap dengan urutan tanggal otomatis, baris total, dan rekap PDF."
+    />
+    <meta property="og:title" content="Buku Kas Usaha &amp; Keluarga" />
+    <meta
+      property="og:description"
+      content="Aplikasi satu halaman mandiri untuk mengelola Kas Keluarga dan Kas Usaha pada dua tab Google Sheet terpisah, lengkap dengan urutan tanggal otomatis, baris total, dan rekap PDF."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script
+      src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"
+      defer
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"
+      defer
+    ></script>
+    <style>
+      :root {
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --surface-subtle: #f1f5f9;
+        --border: #e2e8f0;
+        --border-strong: #cbd5e1;
+        --ink: #0f172a;
+        --ink-secondary: #475569;
+        --ink-muted: #64748b;
+        --ink-faint: #94a3b8;
+        --accent: #0f766e;
+        --accent-hover: #115e59;
+        --accent-ring: rgba(15, 118, 110, 0.16);
+        --in: #15803d;
+        --out: #b91c1c;
+        --err-bg: #fef2f2;
+        --err-border: #fecaca;
+        --err-ink: #991b1b;
+        --radius: 10px;
+        --radius-sm: 8px;
+        --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        -webkit-text-size-adjust: 100%;
+      }
+
+      body {
+        margin: 0;
+        background-color: var(--bg);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        font-size: 15px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+
+      .page-shell {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* Top Bar */
+      .topbar {
+        background-color: var(--surface);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .topbar-inner {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 16px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      .brand {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      /* Main Container */
+      .container {
+        width: 100%;
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 24px 24px 56px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      /* Segmented Menu Tabs */
+      .menu-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        padding: 5px;
+        background-color: var(--surface-subtle);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+      }
+
+      .menu-tab {
+        height: 42px;
+        padding: 0 16px;
+        border: 1px solid transparent;
+        border-radius: 7px;
+        background-color: transparent;
+        color: var(--ink-secondary);
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+          color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+          border-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+          box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .menu-tab:hover:not([aria-selected="true"]) {
+        color: var(--ink);
+      }
+
+      .menu-tab:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 3px var(--accent-ring);
+      }
+
+      .menu-tab[aria-selected="true"] {
+        background-color: var(--surface);
+        color: var(--ink);
+        border-color: var(--border);
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+      }
+
+      /* Single-level flat panel */
+      .panel {
+        background-color: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+      }
+
+      /* Active Balance Panel */
+      .balance-panel {
+        padding: 22px 24px;
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+
+      .balance-main {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+      }
+
+      .balance-label {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--ink-muted);
+      }
+
+      .balance-value {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: clamp(26px, 3.2vw, 34px);
+        font-weight: 600;
+        letter-spacing: -0.025em;
+        line-height: 1.2;
+        color: var(--ink);
+        overflow-wrap: anywhere;
+      }
+
+      .balance-value.negative {
+        color: var(--out);
+      }
+
+      .balance-value.skeleton {
+        display: inline-block;
+        height: 38px;
+        width: 210px;
+        max-width: 100%;
+        border-radius: 6px;
+        background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+        background-size: 200% 100%;
+        animation: shimmer 1.2s ease-in-out infinite;
+      }
+
+      .balance-meta {
+        font-size: 13px;
+        color: var(--ink-muted);
+        white-space: nowrap;
+      }
+
+      @keyframes shimmer {
+        from {
+          background-position: 200% 0;
+        }
+        to {
+          background-position: -200% 0;
+        }
+      }
+
+      /* Section Header */
+      .section-head {
+        padding: 16px 24px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .section-title {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        color: var(--ink);
+      }
+
+      .section-meta {
+        font-size: 13px;
+        color: var(--ink-muted);
+        white-space: nowrap;
+      }
+
+      /* Inputs */
+      .input {
+        width: 100%;
+        height: 40px;
+        padding: 0 12px;
+        background-color: var(--surface);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-sm);
+        font-size: 14px;
+        color: var(--ink);
+        outline: none;
+        transition: border-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+          box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .input::placeholder {
+        color: var(--ink-faint);
+      }
+
+      .input:hover {
+        border-color: #94a3b8;
+      }
+
+      .input:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-ring);
+      }
+
+      .input-date {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 13.5px;
+      }
+
+      .money-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+      }
+
+      .money-prefix {
+        position: absolute;
+        left: 12px;
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        font-weight: 500;
+        color: var(--ink-muted);
+        pointer-events: none;
+        user-select: none;
+      }
+
+      .input-money {
+        padding-left: 34px;
+        text-align: right;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 14px;
+      }
+
+      /* Buttons */
+      .btn {
+        height: 40px;
+        padding: 0 18px;
+        border-radius: var(--radius-sm);
+        font-size: 14px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        border: 1px solid transparent;
+        transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+          border-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+          color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+          transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .btn:active:not(:disabled) {
+        transform: scale(0.985);
+      }
+
+      .btn:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 3px var(--accent-ring);
+      }
+
+      .btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+
+      .btn-primary {
+        background-color: var(--accent);
+        color: #ffffff;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background-color: var(--accent-hover);
+      }
+
+      .btn-secondary {
+        height: 38px;
+        padding: 0 14px;
+        background-color: var(--surface);
+        border-color: var(--border-strong);
+        color: var(--ink);
+        font-size: 13.5px;
+        font-weight: 500;
+      }
+
+      .btn-secondary:hover:not(:disabled) {
+        background-color: var(--surface-subtle);
+        border-color: #94a3b8;
+      }
+
+      .btn-pdf {
+        height: 40px;
+        padding: 0 18px;
+        background-color: var(--surface);
+        border-color: var(--accent);
+        color: var(--accent);
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .btn-pdf:hover:not(:disabled) {
+        background-color: #f0fdfa;
+        border-color: var(--accent-hover);
+        color: var(--accent-hover);
+      }
+
+      .btn-ghost-icon {
+        width: 15px;
+        height: 15px;
+        flex-shrink: 0;
+      }
+
+      .spin {
+        animation: spin 0.75s linear infinite;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      /* Entry Form */
+      .entry-form {
+        padding: 20px 24px 22px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+      }
+
+      .field label {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--ink-secondary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .top-fields-grid {
+        display: grid;
+        grid-template-columns: 190px minmax(0, 1fr);
+        gap: 14px;
+      }
+
+      .money-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      /* Allocation 10/20/30/40 (Kas Keluarga) */
+      .alloc-section {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding-top: 16px;
+        border-top: 1px solid var(--border);
+      }
+
+      .alloc-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px 16px;
+        flex-wrap: wrap;
+      }
+
+      .alloc-title {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--ink-secondary);
+      }
+
+      .alloc-req {
+        font-weight: 500;
+        color: var(--ink-muted);
+      }
+
+      .alloc-req.is-error {
+        color: var(--out);
+        font-weight: 600;
+      }
+
+      .alloc-ref {
+        font-size: 12.5px;
+        color: var(--ink-muted);
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .alloc-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .alloc-grid.has-error .alloc-btn {
+        border-color: #f87171;
+        background-color: var(--err-bg);
+        color: var(--err-ink);
+      }
+
+      .alloc-grid.has-error .alloc-btn:hover {
+        border-color: var(--out);
+        background-color: #fee2e2;
+      }
+
+      .alloc-error-msg {
+        margin: -2px 0 0;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--out);
+        line-height: 1.45;
+      }
+
+      .alloc-btn {
+        height: 42px;
+        padding: 0 12px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border-strong);
+        background-color: var(--surface);
+        color: var(--ink-secondary);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        white-space: nowrap;
+        transition:
+          background-color 0.14s ease,
+          border-color 0.14s ease,
+          color 0.14s ease,
+          box-shadow 0.14s ease;
+      }
+
+      .alloc-btn:hover {
+        background-color: var(--surface-subtle);
+        border-color: #94a3b8;
+        color: var(--ink);
+      }
+
+      .alloc-btn:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 3px var(--accent-ring);
+      }
+
+      .alloc-btn-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        flex-shrink: 0;
+        background-color: var(--cat-color, var(--ink-faint));
+      }
+
+      .alloc-btn-pct {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+      }
+
+      .alloc-btn.active {
+        border-color: var(--cat-color, var(--accent));
+        background-color: var(--cat-soft, #f0fdfa);
+        color: var(--ink);
+        box-shadow: 0 0 0 2px var(--cat-ring, var(--accent-ring));
+      }
+
+      .alloc-diagram {
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        background-color: var(--surface-subtle);
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .alloc-empty {
+        margin: 0;
+        font-size: 13px;
+        color: var(--ink-muted);
+        line-height: 1.5;
+      }
+
+      .alloc-content {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .alloc-overview {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .alloc-overview-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 6px 12px;
+        flex-wrap: wrap;
+        font-size: 12.5px;
+        color: var(--ink-secondary);
+      }
+
+      .alloc-overview-head strong {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      .alloc-stack {
+        width: 100%;
+        height: 10px;
+        border-radius: 5px;
+        background-color: #e2e8f0;
+        overflow: hidden;
+        display: flex;
+      }
+
+      .alloc-stack-seg {
+        height: 100%;
+        transition: width 0.2s ease;
+      }
+
+      .alloc-stack-seg.preview {
+        opacity: 0.48;
+      }
+
+      .alloc-overview-note {
+        font-size: 12px;
+        color: var(--ink-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .alloc-rows {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+      }
+
+      .alloc-row {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        padding: 8px 10px;
+        border-radius: var(--radius-sm);
+        background-color: var(--surface);
+        border: 1px solid var(--border);
+        transition: border-color 0.14s ease, background-color 0.14s ease;
+      }
+
+      .alloc-row.is-selected {
+        border-color: var(--cat-color, var(--accent));
+        background-color: var(--cat-soft, #f8fafc);
+      }
+
+      .alloc-row.is-over {
+        border-color: var(--err-border);
+      }
+
+      .alloc-row-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 4px 12px;
+      }
+
+      .alloc-row-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      .alloc-row-target {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--ink-muted);
+      }
+
+      .alloc-row-amounts {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 12.5px;
+        color: var(--ink-secondary);
+      }
+
+      .alloc-row-amounts strong {
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      .alloc-track {
+        width: 100%;
+        height: 8px;
+        border-radius: 4px;
+        background-color: #e2e8f0;
+        overflow: hidden;
+        display: flex;
+      }
+
+      .alloc-fill {
+        height: 100%;
+        background-color: var(--cat-color, var(--accent));
+        transition: width 0.2s ease, background-color 0.14s ease;
+      }
+
+      .alloc-fill.over {
+        background-color: var(--out);
+      }
+
+      .alloc-preview {
+        height: 100%;
+        background-color: var(--cat-color, var(--accent));
+        opacity: 0.42;
+        transition: width 0.2s ease, background-color 0.14s ease;
+      }
+
+      .alloc-preview.over {
+        background-color: var(--out);
+        opacity: 0.55;
+      }
+
+      .alloc-row-meta {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 4px 12px;
+        font-size: 12px;
+        color: var(--ink-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .alloc-status-over {
+        color: var(--out);
+        font-weight: 600;
+      }
+
+      .alloc-status-ok {
+        color: var(--ink-secondary);
+        font-weight: 500;
+      }
+
+
+      .form-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding-top: 2px;
+        flex-wrap: wrap;
+      }
+
+      .form-feedback {
+        font-size: 13.5px;
+        min-height: 20px;
+        color: var(--ink-muted);
+        flex: 1 1 240px;
+      }
+
+      .form-feedback.error {
+        color: var(--out);
+        font-weight: 500;
+      }
+
+      .form-feedback.success {
+        color: var(--in);
+        font-weight: 500;
+      }
+
+      /* Table Section (5 columns matching kasKeluarga / kasUsaha) */
+      .table-scroll {
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        min-width: 680px;
+      }
+
+      thead th {
+        padding: 12px 16px;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--ink-secondary);
+        background-color: var(--surface-subtle);
+        border-bottom: 1px solid var(--border);
+        white-space: nowrap;
+        text-align: right;
+      }
+
+      thead th:first-child {
+        text-align: left;
+        padding-left: 24px;
+        width: 132px;
+      }
+
+      thead th:nth-child(2) {
+        text-align: left;
+      }
+
+      thead th:last-child {
+        padding-right: 24px;
+      }
+
+      tbody td {
+        padding: 12px 16px;
+        font-size: 13.5px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: middle;
+        text-align: right;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        color: var(--ink);
+      }
+
+      tbody tr:last-child td {
+        border-bottom: none;
+      }
+
+      tbody tr:hover td {
+        background-color: #f8fafc;
+      }
+
+      tbody td:first-child {
+        text-align: left;
+        padding-left: 24px;
+        font-size: 13px;
+        color: var(--ink-secondary);
+        white-space: nowrap;
+      }
+
+      tbody td:nth-child(2) {
+        text-align: left;
+        font-family: var(--font-sans);
+        white-space: normal;
+        min-width: 200px;
+        font-weight: 500;
+        color: var(--ink);
+        overflow-wrap: anywhere;
+      }
+
+      tbody td:last-child {
+        padding-right: 24px;
+      }
+
+      tfoot td {
+        padding: 13px 16px;
+        font-size: 13.5px;
+        font-weight: 600;
+        background-color: var(--surface-subtle);
+        border-top: 1px solid var(--border-strong);
+        text-align: right;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        color: var(--ink);
+      }
+
+      tfoot td:first-child {
+        text-align: left;
+        padding-left: 24px;
+      }
+
+      tfoot td:nth-child(2) {
+        text-align: left;
+        font-family: var(--font-sans);
+        color: var(--ink);
+      }
+
+      tfoot td:last-child {
+        padding-right: 24px;
+      }
+
+      .amt-in {
+        color: var(--in);
+      }
+
+      .amt-out {
+        color: var(--out);
+      }
+
+      .amt-zero {
+        color: var(--ink-faint);
+      }
+
+      .amt-saldo {
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      .amt-saldo.negative {
+        color: var(--out);
+      }
+
+      .skel-line {
+        height: 14px;
+        border-radius: 4px;
+        background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+        background-size: 200% 100%;
+        animation: shimmer 1.2s ease-in-out infinite;
+        display: inline-block;
+        vertical-align: middle;
+      }
+
+      /* Empty & Error States */
+      .state-box {
+        padding: 40px 24px;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .state-title {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      .state-text {
+        margin: 0;
+        font-size: 13.5px;
+        color: var(--ink-secondary);
+        max-width: 560px;
+        line-height: 1.6;
+      }
+
+      .alert-banner {
+        margin: 16px 24px 0;
+        padding: 12px 16px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--err-border);
+        background-color: var(--err-bg);
+        color: var(--err-ink);
+        font-size: 13.5px;
+        line-height: 1.55;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+
+      .alert-banner strong {
+        font-weight: 600;
+      }
+
+      .alert-copy {
+        flex: 1 1 280px;
+      }
+
+      .alert-copy p {
+        margin: 2px 0 0;
+      }
+
+      /* Rekap PDF */
+      .recap-body {
+        padding: 18px 24px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .recap-controls {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+        gap: 14px;
+        align-items: end;
+      }
+
+      .recap-summary {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding-top: 14px;
+        border-top: 1px solid var(--border);
+      }
+
+      .recap-group-title {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--ink-secondary);
+      }
+
+      .recap-figures {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 22px;
+        font-size: 13.5px;
+        color: var(--ink-muted);
+      }
+
+      .recap-figures strong {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      .recap-figures strong.amt-in {
+        color: var(--in);
+      }
+
+      .recap-figures strong.amt-out {
+        color: var(--out);
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      /* Mobile */
+      @media (max-width: 640px) {
+        .topbar-inner {
+          padding: 14px 16px;
+        }
+
+        .container {
+          padding: 16px 16px 40px;
+          gap: 16px;
+        }
+
+        .menu-tab {
+          height: 44px;
+          font-size: 13.5px;
+        }
+
+        .balance-panel {
+          padding: 18px 20px;
+        }
+
+        .section-head {
+          padding: 14px 16px;
+        }
+
+        .entry-form {
+          padding: 16px;
+        }
+
+        .top-fields-grid,
+        .money-grid,
+        .recap-controls {
+          grid-template-columns: 1fr;
+        }
+
+        .alloc-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .alloc-btn {
+          height: 44px;
+        }
+
+        .alloc-diagram {
+          padding: 12px;
+        }
+
+        .alloc-row-head,
+        .alloc-row-meta {
+          flex-wrap: wrap;
+        }
+
+        .btn,
+        .btn-pdf,
+        .input {
+          height: 44px;
+        }
+
+        .btn-secondary {
+          height: 40px;
+        }
+
+        .form-footer .btn-primary,
+        .recap-controls .btn-pdf {
+          width: 100%;
+        }
+
+        .alert-banner {
+          margin: 14px 16px 0;
+        }
+
+        thead th:first-child,
+        tbody td:first-child,
+        tfoot td:first-child {
+          padding-left: 16px;
+        }
+
+        thead th:last-child,
+        tbody td:last-child,
+        tfoot td:last-child {
+          padding-right: 16px;
+        }
+
+        .recap-body {
+          padding: 16px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <div class="topbar-inner">
+          <h1 class="brand">Buku Kas Usaha &amp; Keluarga</h1>
+          <button id="refreshBtn" type="button" class="btn btn-secondary">
+            <svg
+              id="refreshIcon"
+              class="btn-ghost-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+            <span>Muat Ulang</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="container">
+        <!-- Menu 2 Tab: Kas Keluarga & Kas Usaha -->
+        <nav class="menu-tabs" role="tablist" aria-label="Pilih Buku Kas">
+          <button
+            id="tabKeluarga"
+            type="button"
+            class="menu-tab"
+            role="tab"
+            aria-selected="true"
+            aria-controls="workspacePanel"
+            data-sheet="kasKeluarga"
+          >
+            Kas Keluarga
+          </button>
+          <button
+            id="tabUsaha"
+            type="button"
+            class="menu-tab"
+            role="tab"
+            aria-selected="false"
+            aria-controls="workspacePanel"
+            data-sheet="kasUsaha"
+          >
+            Kas Usaha
+          </button>
+        </nav>
+
+        <div id="workspacePanel" role="tabpanel" aria-labelledby="tabKeluarga" style="display: contents">
+          <!-- Ringkasan Saldo Aktif -->
+          <section class="panel balance-panel" aria-label="Ringkasan Saldo">
+            <div class="balance-main">
+              <span id="saldoLabel" class="balance-label">Saldo Keluarga</span>
+              <div id="saldoValue" class="balance-value skeleton" aria-live="polite"></div>
+            </div>
+            <span id="balanceMeta" class="balance-meta">Memuat...</span>
+          </section>
+
+          <!-- Formulir Tambah Catatan -->
+          <section class="panel" aria-labelledby="formHeading">
+            <div class="section-head">
+              <h2 id="formHeading" class="section-title">Tambah Catatan Kas Keluarga</h2>
+              <span class="section-meta">Saldo dihitung rumus di Google Sheet</span>
+            </div>
+            <form id="entryForm" class="entry-form" novalidate>
+              <div class="top-fields-grid">
+                <div class="field">
+                  <label for="tanggalInput">Tanggal</label>
+                  <input
+                    id="tanggalInput"
+                    type="date"
+                    class="input input-date"
+                    required
+                  />
+                </div>
+
+                <div class="field">
+                  <label for="keteranganInput">Keterangan</label>
+                  <input
+                    id="keteranganInput"
+                    type="text"
+                    class="input"
+                    placeholder="Contoh: Belanja dapur atau bayar listrik rumah"
+                    maxlength="240"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div class="money-grid">
+                <div class="field">
+                  <label id="masukLabel" for="masukInput">Uang Keluarga Masuk</label>
+                  <div class="money-wrap">
+                    <span class="money-prefix" aria-hidden="true">Rp</span>
+                    <input
+                      id="masukInput"
+                      type="text"
+                      inputmode="numeric"
+                      class="input input-money"
+                      placeholder="0"
+                      autocomplete="off"
+                    />
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label id="keluarLabel" for="keluarInput">Uang Keluarga Keluar</label>
+                  <div class="money-wrap">
+                    <span class="money-prefix" aria-hidden="true">Rp</span>
+                    <input
+                      id="keluarInput"
+                      type="text"
+                      inputmode="numeric"
+                      class="input input-money"
+                      placeholder="0"
+                      autocomplete="off"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Jenis Pengeluaran & Indikator Persentase (khusus Kas Keluarga) -->
+              <div id="allocSection" class="alloc-section">
+                <div class="alloc-head">
+                  <span class="alloc-title"
+                    >Jenis Pengeluaran<span id="allocReqText" class="alloc-req hidden">
+                      · wajib dipilih</span
+                    ></span
+                  >
+                  <span id="allocRefText" class="alloc-ref">Acuan 100%: Rp 0</span>
+                </div>
+
+                <div
+                  id="allocGrid"
+                  class="alloc-grid"
+                  role="group"
+                  aria-label="Pilih jenis pengeluaran"
+                  aria-invalid="false"
+                >
+                  <button
+                    type="button"
+                    class="alloc-btn"
+                    data-category="donates"
+                    aria-pressed="false"
+                    style="--cat-color: #0f766e; --cat-soft: #f0fdfa; --cat-ring: rgba(15, 118, 110, 0.16)"
+                  >
+                    <span class="alloc-btn-dot" aria-hidden="true"></span>
+                    <span><span class="alloc-btn-pct">10%</span> Donates</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="alloc-btn"
+                    data-category="invests"
+                    aria-pressed="false"
+                    style="--cat-color: #2563eb; --cat-soft: #eff6ff; --cat-ring: rgba(37, 99, 235, 0.16)"
+                  >
+                    <span class="alloc-btn-dot" aria-hidden="true"></span>
+                    <span><span class="alloc-btn-pct">20%</span> Invests</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="alloc-btn"
+                    data-category="wants"
+                    aria-pressed="false"
+                    style="--cat-color: #d97706; --cat-soft: #fffbeb; --cat-ring: rgba(217, 119, 6, 0.18)"
+                  >
+                    <span class="alloc-btn-dot" aria-hidden="true"></span>
+                    <span><span class="alloc-btn-pct">30%</span> Wants</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="alloc-btn"
+                    data-category="needs"
+                    aria-pressed="false"
+                    style="--cat-color: #334155; --cat-soft: #f1f5f9; --cat-ring: rgba(51, 65, 85, 0.16)"
+                  >
+                    <span class="alloc-btn-dot" aria-hidden="true"></span>
+                    <span><span class="alloc-btn-pct">40%</span> Needs</span>
+                  </button>
+                </div>
+
+                <p id="allocErrorMsg" class="alloc-error-msg hidden" role="alert">
+                  Pilih jenis pengeluaran (Donates, Invests, Wants, atau Needs) untuk Uang Keluarga Keluar.
+                </p>
+
+                <div class="alloc-diagram" aria-live="polite">
+                  <p id="allocEmpty" class="alloc-empty">
+                    Catat Uang Keluarga Masuk terlebih dahulu untuk menghitung jatah persentase.
+                  </p>
+
+                  <div id="allocContent" class="alloc-content hidden">
+                    <div class="alloc-overview">
+                      <div class="alloc-overview-head">
+                        <span>Pengeluaran berkategori dari total masuk</span>
+                        <strong id="allocOverviewRatio">Rp 0 / Rp 0 (0%)</strong>
+                      </div>
+                      <div id="allocStackBar" class="alloc-stack" aria-hidden="true"></div>
+                      <div id="allocOverviewNote" class="alloc-overview-note"></div>
+                    </div>
+                    <div id="allocRows" class="alloc-rows"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-footer">
+                <div id="formFeedback" class="form-feedback" role="status" aria-live="polite">
+                  Kosongkan nominal yang tidak terpakai (otomatis bernilai 0).
+                </div>
+                <button id="saveBtn" type="submit" class="btn btn-primary">Simpan</button>
+              </div>
+            </form>
+          </section>
+
+          <!-- Daftar Transaksi (5 Kolom A-E) -->
+          <section class="panel" aria-labelledby="listHeading">
+            <div class="section-head">
+              <h2 id="listHeading" class="section-title">Daftar Transaksi Kas Keluarga</h2>
+              <span id="rowCount" class="section-meta">Memuat...</span>
+            </div>
+
+            <div id="errorBanner" class="alert-banner hidden" role="alert">
+              <div class="alert-copy">
+                <strong id="errorTitle">Tidak dapat terhubung ke Google Apps Script</strong>
+                <p id="errorMessage"></p>
+              </div>
+              <button id="retryBtn" type="button" class="btn btn-secondary">Coba Lagi</button>
+            </div>
+
+            <div id="emptyState" class="state-box hidden">
+              <p class="state-title">Belum ada catatan transaksi</p>
+              <p id="emptyText" class="state-text">
+                Isi formulir di atas lalu tekan Simpan untuk menambahkan baris pertama ke tab kasKeluarga di Google Sheet Anda.
+              </p>
+            </div>
+
+            <div id="tableWrap" class="table-scroll">
+              <table aria-label="Tabel Daftar Transaksi">
+                <thead>
+                  <tr>
+                    <th scope="col">Tanggal</th>
+                    <th scope="col">Keterangan</th>
+                    <th id="thMasuk" scope="col">Uang Keluarga Masuk</th>
+                    <th id="thKeluar" scope="col">Uang Keluarga Keluar</th>
+                    <th id="thSaldo" scope="col">Saldo Keluarga</th>
+                  </tr>
+                </thead>
+                <tbody id="tableBody"></tbody>
+                <tfoot id="tableFoot" class="hidden"></tfoot>
+              </table>
+            </div>
+          </section>
+
+          <!-- Rekap & Download PDF -->
+          <section class="panel" aria-labelledby="recapHeading">
+            <div class="section-head">
+              <h2 id="recapHeading" class="section-title">Rekap PDF Kas Keluarga</h2>
+              <span id="pdfMatchCount" class="section-meta">0 transaksi</span>
+            </div>
+            <div class="recap-body">
+              <div class="recap-controls">
+                <div class="field">
+                  <label for="pdfStartInput">Dari Tanggal</label>
+                  <input id="pdfStartInput" type="date" class="input input-date" />
+                </div>
+                <div class="field">
+                  <label for="pdfEndInput">Sampai Tanggal</label>
+                  <input id="pdfEndInput" type="date" class="input input-date" />
+                </div>
+                <button id="downloadPdfBtn" type="button" class="btn btn-pdf">
+                  <svg
+                    class="btn-ghost-icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                  </svg>
+                  <span>Download PDF</span>
+                </button>
+              </div>
+
+              <div class="recap-summary" aria-live="polite">
+                <span id="recapGroupTitle" class="recap-group-title">Total Periode Kas Keluarga</span>
+                <div class="recap-figures">
+                  <span>Masuk <strong id="pdfTotalMasuk" class="amt-in">Rp 0</strong></span>
+                  <span>Keluar <strong id="pdfTotalKeluar" class="amt-out">Rp 0</strong></span>
+                  <span>Selisih <strong id="pdfTotalSelisih">Rp 0</strong></span>
+                </div>
+              </div>
+
+              <div id="pdfFeedback" class="form-feedback" role="status" aria-live="polite"></div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        const SCRIPT_URL =
+          "https://script.google.com/a/macros/guru.smk.belajar.id/s/AKfycbzUjxH3yA9Ufjx5-cpPJHUjq9bxwLF7uBuvZ9ny1YOwRXCjNSXg3ieEERh36DToLVZGTw/exec";
+
+        const SHEET_META = {
+          kasKeluarga: {
+            sheetName: "kasKeluarga",
+            label: "Kas Keluarga",
+            saldoLabel: "Saldo Keluarga",
+            masukLabel: "Uang Keluarga Masuk",
+            keluarLabel: "Uang Keluarga Keluar",
+            placeholder: "Contoh: Belanja dapur atau bayar listrik rumah",
+            pdfTitle: "Rekap Kas Keluarga",
+            pdfSlug: "kas-keluarga",
+            tabId: "tabKeluarga",
+          },
+          kasUsaha: {
+            sheetName: "kasUsaha",
+            label: "Kas Usaha",
+            saldoLabel: "Saldo Usaha",
+            masukLabel: "Uang Usaha Masuk",
+            keluarLabel: "Uang Usaha Keluar",
+            placeholder: "Contoh: Penjualan produk atau beli bahan baku",
+            pdfTitle: "Rekap Kas Usaha",
+            pdfSlug: "kas-usaha",
+            tabId: "tabUsaha",
+          },
+        };
+
+        const idrFormatter = new Intl.NumberFormat("id-ID", {
+          maximumFractionDigits: 0,
+        });
+
+        const dateFormatter = new Intl.DateTimeFormat("id-ID", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        });
+
+        const els = {
+          refreshBtn: document.getElementById("refreshBtn"),
+          refreshIcon: document.getElementById("refreshIcon"),
+          tabKeluarga: document.getElementById("tabKeluarga"),
+          tabUsaha: document.getElementById("tabUsaha"),
+          workspacePanel: document.getElementById("workspacePanel"),
+          saldoLabel: document.getElementById("saldoLabel"),
+          saldoValue: document.getElementById("saldoValue"),
+          balanceMeta: document.getElementById("balanceMeta"),
+          formHeading: document.getElementById("formHeading"),
+          entryForm: document.getElementById("entryForm"),
+          tanggalInput: document.getElementById("tanggalInput"),
+          keteranganInput: document.getElementById("keteranganInput"),
+          masukLabel: document.getElementById("masukLabel"),
+          keluarLabel: document.getElementById("keluarLabel"),
+          masukInput: document.getElementById("masukInput"),
+          keluarInput: document.getElementById("keluarInput"),
+          formFeedback: document.getElementById("formFeedback"),
+          saveBtn: document.getElementById("saveBtn"),
+          listHeading: document.getElementById("listHeading"),
+          rowCount: document.getElementById("rowCount"),
+          errorBanner: document.getElementById("errorBanner"),
+          errorTitle: document.getElementById("errorTitle"),
+          errorMessage: document.getElementById("errorMessage"),
+          retryBtn: document.getElementById("retryBtn"),
+          emptyState: document.getElementById("emptyState"),
+          emptyText: document.getElementById("emptyText"),
+          tableWrap: document.getElementById("tableWrap"),
+          thMasuk: document.getElementById("thMasuk"),
+          thKeluar: document.getElementById("thKeluar"),
+          thSaldo: document.getElementById("thSaldo"),
+          tableBody: document.getElementById("tableBody"),
+          tableFoot: document.getElementById("tableFoot"),
+          recapHeading: document.getElementById("recapHeading"),
+          pdfMatchCount: document.getElementById("pdfMatchCount"),
+          pdfStartInput: document.getElementById("pdfStartInput"),
+          pdfEndInput: document.getElementById("pdfEndInput"),
+          downloadPdfBtn: document.getElementById("downloadPdfBtn"),
+          recapGroupTitle: document.getElementById("recapGroupTitle"),
+          pdfTotalMasuk: document.getElementById("pdfTotalMasuk"),
+          pdfTotalKeluar: document.getElementById("pdfTotalKeluar"),
+          pdfTotalSelisih: document.getElementById("pdfTotalSelisih"),
+          pdfFeedback: document.getElementById("pdfFeedback"),
+          allocSection: document.getElementById("allocSection"),
+          allocReqText: document.getElementById("allocReqText"),
+          allocGrid: document.getElementById("allocGrid"),
+          allocErrorMsg: document.getElementById("allocErrorMsg"),
+          allocRefText: document.getElementById("allocRefText"),
+          allocEmpty: document.getElementById("allocEmpty"),
+          allocContent: document.getElementById("allocContent"),
+          allocOverviewRatio: document.getElementById("allocOverviewRatio"),
+          allocStackBar: document.getElementById("allocStackBar"),
+          allocOverviewNote: document.getElementById("allocOverviewNote"),
+          allocRows: document.getElementById("allocRows"),
+          allocButtons: Array.prototype.slice.call(document.querySelectorAll(".alloc-btn")),
+        };
+
+        const ALLOC_CATEGORIES = [
+          {
+            key: "donates",
+            label: "Donates",
+            tag: "[Donates]",
+            pct: 10,
+            color: "#0f766e",
+            soft: "#f0fdfa",
+          },
+          {
+            key: "invests",
+            label: "Invests",
+            tag: "[Invests]",
+            pct: 20,
+            color: "#2563eb",
+            soft: "#eff6ff",
+          },
+          {
+            key: "wants",
+            label: "Wants",
+            tag: "[Wants]",
+            pct: 30,
+            color: "#d97706",
+            soft: "#fffbeb",
+          },
+          {
+            key: "needs",
+            label: "Needs",
+            tag: "[Needs]",
+            pct: 40,
+            color: "#334155",
+            soft: "#f1f5f9",
+          },
+        ];
+
+        const ALLOC_TAG_RE = /^\s*\[(donates|invests|wants|needs)\]\s*/i;
+
+        const pctFormatter = new Intl.NumberFormat("id-ID", {
+          maximumFractionDigits: 1,
+        });
+
+        const moneyInputs = [els.masukInput, els.keluarInput];
+
+        const DEFAULT_FORM_HINT =
+          "Kosongkan nominal yang tidak terpakai (otomatis bernilai 0).";
+        const CATEGORY_ERROR_TEXT =
+          "Pilih jenis pengeluaran (Donates, Invests, Wants, atau Needs) untuk Uang Keluarga Keluar.";
+
+        const state = {
+          activeSheet: "kasKeluarga",
+          selectedCategory: null,
+          categoryError: false,
+          hasLoaded: false,
+          hasError: false,
+          isLoading: false,
+          isSaving: false,
+          data: {
+            kasKeluarga: [],
+            kasUsaha: [],
+          },
+        };
+
+        function getMeta() {
+          return SHEET_META[state.activeSheet];
+        }
+
+        function getActiveRows() {
+          return state.data[state.activeSheet] || [];
+        }
+
+        function getTodayLocalISO() {
+          const now = new Date();
+          const y = now.getFullYear();
+          const m = String(now.getMonth() + 1).padStart(2, "0");
+          const d = String(now.getDate()).padStart(2, "0");
+          return y + "-" + m + "-" + d;
+        }
+
+        function getMonthStartLocalISO() {
+          const now = new Date();
+          const y = now.getFullYear();
+          const m = String(now.getMonth() + 1).padStart(2, "0");
+          return y + "-" + m + "-01";
+        }
+
+        function toLocalDateKey(raw) {
+          if (raw === null || raw === undefined) return "";
+          const text = String(raw).trim();
+          if (!text) return "";
+          const ymd = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+          if (ymd) return ymd[1] + "-" + ymd[2] + "-" + ymd[3];
+          const parsed = new Date(text);
+          if (Number.isNaN(parsed.getTime())) return "";
+          const y = parsed.getFullYear();
+          const m = String(parsed.getMonth() + 1).padStart(2, "0");
+          const d = String(parsed.getDate()).padStart(2, "0");
+          return y + "-" + m + "-" + d;
+        }
+
+        function formatDateCell(raw) {
+          if (raw === null || raw === undefined) return "—";
+          const text = String(raw).trim();
+          if (!text) return "—";
+          const ymd = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+          if (ymd) {
+            const dt = new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
+            if (!Number.isNaN(dt.getTime())) {
+              return dateFormatter.format(dt);
+            }
+          }
+          const parsed = new Date(text);
+          if (!Number.isNaN(parsed.getTime())) {
+            return dateFormatter.format(parsed);
+          }
+          return text;
+        }
+
+        function parseNumber(raw) {
+          if (typeof raw === "number" && Number.isFinite(raw)) {
+            return raw;
+          }
+          if (raw === null || raw === undefined) return 0;
+          let text = String(raw).trim();
+          if (!text) return 0;
+
+          const isNeg = /^-/.test(text) || /^\(.*\)$/.test(text);
+          text = text.replace(/rp/gi, "").replace(/\s+/g, "").replace(/[()]/g, "");
+          text = text.replace(/^-/, "");
+
+          if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(text)) {
+            text = text.replace(/\./g, "").replace(",", ".");
+          } else if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(text)) {
+            text = text.replace(/,/g, "");
+          } else if (/^\d+,\d+$/.test(text)) {
+            text = text.replace(",", ".");
+          } else {
+            text = text.replace(/[^0-9.]/g, "");
+          }
+
+          const num = Number(text);
+          if (!Number.isFinite(num)) return 0;
+          return isNeg ? -num : num;
+        }
+
+        function parseMoneyInput(inputEl) {
+          const digits = inputEl.value.replace(/[^0-9]/g, "");
+          if (!digits) return 0;
+          const num = Number(digits);
+          return Number.isFinite(num) ? num : 0;
+        }
+
+        function formatMoneyInputLive(inputEl) {
+          const digits = inputEl.value.replace(/[^0-9]/g, "");
+          if (!digits) {
+            inputEl.value = "";
+            return;
+          }
+          const num = Number(digits);
+          inputEl.value = Number.isFinite(num) ? idrFormatter.format(num) : "";
+        }
+
+        function formatRupiah(amount) {
+          const n = Math.round(Number(amount) || 0);
+          if (n < 0) {
+            return "-Rp " + idrFormatter.format(Math.abs(n));
+          }
+          return "Rp " + idrFormatter.format(n);
+        }
+
+        function normalizeKey(key) {
+          return String(key || "")
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, "");
+        }
+
+        function pickValue(obj, candidateKeys) {
+          const entries = Object.keys(obj);
+          const map = {};
+          for (let i = 0; i < entries.length; i += 1) {
+            map[normalizeKey(entries[i])] = obj[entries[i]];
+          }
+          for (let j = 0; j < candidateKeys.length; j += 1) {
+            const k = normalizeKey(candidateKeys[j]);
+            if (Object.prototype.hasOwnProperty.call(map, k)) {
+              return map[k];
+            }
+          }
+          return undefined;
+        }
+
+        function normalizeSheetRows(list) {
+          if (!Array.isArray(list)) return [];
+
+          const parsed = [];
+          for (let i = 0; i < list.length; i += 1) {
+            const item = list[i];
+            if (Array.isArray(item)) {
+              const first = String(item[0] ?? "").trim();
+              const second = String(item[1] ?? "").trim();
+              if (
+                i === 0 &&
+                (normalizeKey(first) === "tanggal" || normalizeKey(second) === "keterangan")
+              ) {
+                continue;
+              }
+              const row = {
+                tanggal: item[0] ?? "",
+                keterangan: second,
+                masuk: parseNumber(item[2]),
+                keluar: parseNumber(item[3]),
+                saldo:
+                  item[4] !== undefined && item[4] !== null && item[4] !== ""
+                    ? parseNumber(item[4])
+                    : null,
+              };
+              const hasValue =
+                String(row.tanggal).trim() !== "" ||
+                row.keterangan !== "" ||
+                row.masuk !== 0 ||
+                row.keluar !== 0;
+              if (hasValue) parsed.push(row);
+            } else if (item && typeof item === "object") {
+              const row = {
+                tanggal: pickValue(item, ["tanggal", "tgl", "date"]) ?? "",
+                keterangan: String(
+                  pickValue(item, ["keterangan", "deskripsi", "uraian", "catatan"]) ?? ""
+                ).trim(),
+                masuk: parseNumber(
+                  pickValue(item, ["masuk", "uangkeluargamasuk", "uangusahamasuk"])
+                ),
+                keluar: parseNumber(
+                  pickValue(item, ["keluar", "uangkeluargakeluar", "uangusahakeluar"])
+                ),
+                saldo: (function () {
+                  const raw = pickValue(item, ["saldo", "saldokeluarga", "saldousaha"]);
+                  return raw !== undefined && raw !== null && raw !== ""
+                    ? parseNumber(raw)
+                    : null;
+                })(),
+              };
+              const hasValue =
+                String(row.tanggal).trim() !== "" ||
+                row.keterangan !== "" ||
+                row.masuk !== 0 ||
+                row.keluar !== 0;
+              if (hasValue) parsed.push(row);
+            }
+          }
+
+          // Urutkan stabil dari tanggal terkecil -> terbesar; tanggal sama ikut urutan input.
+          const indexed = parsed.map(function (row, idx) {
+            return { row: row, idx: idx, key: toLocalDateKey(row.tanggal) };
+          });
+
+          indexed.sort(function (a, b) {
+            if (a.key && b.key) {
+              if (a.key !== b.key) return a.key < b.key ? -1 : 1;
+              return a.idx - b.idx;
+            }
+            if (a.key && !b.key) return -1;
+            if (!a.key && b.key) return 1;
+            return a.idx - b.idx;
+          });
+
+          let wasReordered = false;
+          const sorted = [];
+          for (let i = 0; i < indexed.length; i += 1) {
+            if (indexed[i].idx !== i) wasReordered = true;
+            sorted.push(indexed[i].row);
+          }
+
+          let running = 0;
+          for (let i = 0; i < sorted.length; i += 1) {
+            const r = sorted[i];
+            running += r.masuk - r.keluar;
+            if (wasReordered || r.saldo === null) {
+              r.saldo = running;
+            }
+          }
+
+          return sorted;
+        }
+
+        function looksLikeMissingHandler(text) {
+          return /Script function not found:\s*(doGet|doPost)/i.test(text);
+        }
+
+        function looksLikeHtmlLogin(text) {
+          const trimmed = text.trim();
+          return (
+            /ServiceLogin|AccountChooser|Sign in - Google Accounts|accounts\.google\.com/i.test(
+              trimmed
+            ) || (/^</.test(trimmed) && /<title>\s*Sign in/i.test(trimmed))
+          );
+        }
+
+        function parseScriptResponse(text) {
+          if (looksLikeMissingHandler(text)) {
+            const match = text.match(/Script function not found:\s*(\w+)/i);
+            const err = new Error("MISSING_HANDLER");
+            err.code = "MISSING_HANDLER";
+            err.handlerName = match ? match[1] : "doGet/doPost";
+            throw err;
+          }
+          if (looksLikeHtmlLogin(text)) {
+            const err = new Error("AUTH_REQUIRED");
+            err.code = "AUTH_REQUIRED";
+            throw err;
+          }
+          try {
+            return JSON.parse(text);
+          } catch (_e) {
+            const err = new Error("NON_JSON");
+            err.code = "NON_JSON";
+            throw err;
+          }
+        }
+
+        function mapFetchError(err) {
+          if (err && err.code === "MISSING_HANDLER") {
+            return {
+              title: "Fungsi " + err.handlerName + " belum ada di Apps Script",
+              message:
+                "Tambahkan kode Code.gs versi 2 tab (kasKeluarga & kasUsaha), simpan, lalu pilih Deploy > Kelola deployment > Edit > Versi baru > Deploy.",
+            };
+          }
+          if (err && err.code === "OLD_SCHEMA") {
+            return {
+              title: "Apps Script masih memakai format 1 tab lama",
+              message:
+                "Perbarui Code.gs ke versi 2 tab (kasKeluarga dan kasUsaha), simpan, lalu pilih Deploy > Kelola deployment > Edit > Versi baru > Deploy.",
+            };
+          }
+          if (err && err.code === "AUTH_REQUIRED") {
+            return {
+              title: "Tautan Apps Script masih meminta login Google",
+              message:
+                "Pastikan deployment Web App diatur ke 'Yang memiliki akses: Siapa saja (Anyone)'.",
+            };
+          }
+          if (err && err.code === "NON_JSON") {
+            return {
+              title: "Respons Apps Script bukan format JSON",
+              message:
+                "Pastikan doGet dan doPost mengembalikan output JSON menggunakan ContentService.",
+            };
+          }
+          if (err && err.name === "TypeError") {
+            return {
+              title: "Tidak dapat menjangkau Google Apps Script",
+              message:
+                "Periksa koneksi internet Anda atau pastikan deployment Apps Script masih terbuka untuk 'Siapa saja (Anyone)'.",
+            };
+          }
+          return {
+            title: "Gagal memuat data dari Google Sheet",
+            message:
+              err && err.message
+                ? err.message
+                : "Terjadi kendala saat menghubungi Google Apps Script.",
+          };
+        }
+
+        function setFormFeedback(message, type) {
+          els.formFeedback.textContent = message;
+          els.formFeedback.classList.remove("error", "success");
+          if (type) els.formFeedback.classList.add(type);
+        }
+
+        function setPdfFeedback(message, type) {
+          els.pdfFeedback.textContent = message;
+          els.pdfFeedback.classList.remove("error", "success");
+          if (type) els.pdfFeedback.classList.add(type);
+        }
+
+        function setError(title, message) {
+          state.hasError = true;
+          els.errorTitle.textContent = title;
+          els.errorMessage.textContent = message;
+          els.errorBanner.classList.remove("hidden");
+        }
+
+        function clearError() {
+          state.hasError = false;
+          els.errorBanner.classList.add("hidden");
+        }
+
+        function applyTabLabels() {
+          const meta = getMeta();
+          const isKeluarga = state.activeSheet === "kasKeluarga";
+
+          els.tabKeluarga.setAttribute("aria-selected", String(isKeluarga));
+          els.tabUsaha.setAttribute("aria-selected", String(!isKeluarga));
+          els.workspacePanel.setAttribute("aria-labelledby", meta.tabId);
+
+          els.saldoLabel.textContent = meta.saldoLabel;
+          els.formHeading.textContent = "Tambah Catatan " + meta.label;
+          els.keteranganInput.placeholder = meta.placeholder;
+          els.masukLabel.textContent = meta.masukLabel;
+          els.keluarLabel.textContent = meta.keluarLabel;
+          els.listHeading.textContent = "Daftar Transaksi " + meta.label;
+          els.emptyText.textContent =
+            "Isi formulir di atas lalu tekan Simpan untuk menambahkan baris pertama ke tab " +
+            meta.sheetName +
+            " di Google Sheet Anda.";
+          els.thMasuk.textContent = meta.masukLabel;
+          els.thKeluar.textContent = meta.keluarLabel;
+          els.thSaldo.textContent = meta.saldoLabel;
+          els.recapHeading.textContent = "Rekap PDF " + meta.label;
+          els.recapGroupTitle.textContent = "Total Periode " + meta.label;
+        }
+
+        function renderSkeletonRows() {
+          els.emptyState.classList.add("hidden");
+          els.tableWrap.classList.remove("hidden");
+          els.tableBody.textContent = "";
+          els.tableFoot.textContent = "";
+          els.tableFoot.classList.add("hidden");
+
+          const widths = [96, 220, 108, 108, 120];
+          for (let r = 0; r < 4; r += 1) {
+            const tr = document.createElement("tr");
+            for (let c = 0; c < 5; c += 1) {
+              const td = document.createElement("td");
+              const bar = document.createElement("span");
+              bar.className = "skel-line";
+              bar.style.width = widths[c] + "px";
+              td.appendChild(bar);
+              tr.appendChild(td);
+            }
+            els.tableBody.appendChild(tr);
+          }
+        }
+
+        function createAmountCell(amount, kind) {
+          const td = document.createElement("td");
+          if (kind === "saldo") {
+            td.textContent = formatRupiah(amount);
+            td.className = amount < 0 ? "amt-saldo negative" : "amt-saldo";
+            return td;
+          }
+          if (!amount || amount === 0) {
+            td.textContent = "—";
+            td.className = "amt-zero";
+            return td;
+          }
+          td.textContent = formatRupiah(amount);
+          td.className = kind === "in" ? "amt-in" : "amt-out";
+          return td;
+        }
+
+        function createTotalCell(amount, kind) {
+          const td = document.createElement("td");
+          td.textContent = formatRupiah(amount);
+          if (kind === "saldo") {
+            td.className = amount < 0 ? "amt-saldo negative" : "amt-saldo";
+          } else if (kind === "in") {
+            td.className = amount > 0 ? "amt-in" : "";
+          } else if (kind === "out") {
+            td.className = amount > 0 ? "amt-out" : "";
+          }
+          return td;
+        }
+
+        function renderBalance(rows) {
+          if (state.isLoading && !state.hasLoaded) {
+            els.saldoValue.textContent = "";
+            els.saldoValue.className = "balance-value skeleton";
+            els.balanceMeta.textContent = "Memuat...";
+            return;
+          }
+          els.saldoValue.classList.remove("skeleton");
+          if (!state.hasLoaded && state.hasError) {
+            els.saldoValue.textContent = "—";
+            els.saldoValue.classList.remove("negative");
+            els.balanceMeta.textContent = "Gagal memuat";
+            return;
+          }
+          const last = rows.length > 0 ? rows[rows.length - 1] : null;
+          const saldo = last ? last.saldo : 0;
+          els.saldoValue.textContent = formatRupiah(saldo);
+          els.saldoValue.classList.toggle("negative", saldo < 0);
+          els.balanceMeta.textContent = rows.length + " transaksi";
+        }
+
+        function renderTable(rows) {
+          if (state.isLoading && !state.hasLoaded) {
+            renderSkeletonRows();
+            els.rowCount.textContent = "Memuat...";
+            return;
+          }
+
+          els.tableBody.textContent = "";
+          els.tableFoot.textContent = "";
+
+          if (!state.hasLoaded && state.hasError) {
+            els.tableFoot.classList.add("hidden");
+            els.tableWrap.classList.add("hidden");
+            els.emptyState.classList.add("hidden");
+            els.rowCount.textContent = "Gagal memuat";
+            return;
+          }
+
+          if (rows.length === 0) {
+            els.tableFoot.classList.add("hidden");
+            els.tableWrap.classList.add("hidden");
+            els.emptyState.classList.remove("hidden");
+            els.rowCount.textContent = "0 baris";
+            return;
+          }
+
+          els.emptyState.classList.add("hidden");
+          els.tableWrap.classList.remove("hidden");
+          els.rowCount.textContent = rows.length + " baris";
+
+          let totalMasuk = 0;
+          let totalKeluar = 0;
+
+          const frag = document.createDocumentFragment();
+          for (let i = 0; i < rows.length; i += 1) {
+            const r = rows[i];
+            totalMasuk += r.masuk;
+            totalKeluar += r.keluar;
+
+            const tr = document.createElement("tr");
+
+            const tdTanggal = document.createElement("td");
+            tdTanggal.textContent = formatDateCell(r.tanggal);
+            tr.appendChild(tdTanggal);
+
+            const tdKet = document.createElement("td");
+            tdKet.textContent = r.keterangan || "—";
+            tr.appendChild(tdKet);
+
+            tr.appendChild(createAmountCell(r.masuk, "in"));
+            tr.appendChild(createAmountCell(r.keluar, "out"));
+            tr.appendChild(createAmountCell(r.saldo, "saldo"));
+
+            frag.appendChild(tr);
+          }
+
+          els.tableBody.appendChild(frag);
+
+          const last = rows[rows.length - 1];
+          const trFoot = document.createElement("tr");
+
+          const tdEmpty = document.createElement("td");
+          tdEmpty.textContent = "";
+          trFoot.appendChild(tdEmpty);
+
+          const tdLabel = document.createElement("td");
+          tdLabel.textContent = "Total (" + rows.length + " transaksi)";
+          trFoot.appendChild(tdLabel);
+
+          trFoot.appendChild(createTotalCell(totalMasuk, "in"));
+          trFoot.appendChild(createTotalCell(totalKeluar, "out"));
+          trFoot.appendChild(createTotalCell(last.saldo, "saldo"));
+
+          els.tableFoot.appendChild(trFoot);
+          els.tableFoot.classList.remove("hidden");
+        }
+
+        function computeRecap() {
+          const rows = getActiveRows();
+          const start = els.pdfStartInput.value.trim();
+          const end = els.pdfEndInput.value.trim();
+
+          const emptyTotals = { masuk: 0, keluar: 0, selisih: 0, saldoAkhir: 0 };
+
+          if (!start || !end) {
+            return {
+              valid: false,
+              error: "Pilih Dari Tanggal dan Sampai Tanggal terlebih dahulu.",
+              start: start,
+              end: end,
+              filtered: [],
+              totals: emptyTotals,
+              undatedCount: 0,
+            };
+          }
+
+          if (start > end) {
+            return {
+              valid: false,
+              error: "Dari Tanggal tidak boleh lebih besar dari Sampai Tanggal.",
+              start: start,
+              end: end,
+              filtered: [],
+              totals: emptyTotals,
+              undatedCount: 0,
+            };
+          }
+
+          const filtered = [];
+          let undatedCount = 0;
+          let masuk = 0;
+          let keluar = 0;
+
+          for (let i = 0; i < rows.length; i += 1) {
+            const row = rows[i];
+            const key = toLocalDateKey(row.tanggal);
+            if (!key) {
+              undatedCount += 1;
+              continue;
+            }
+            if (key >= start && key <= end) {
+              filtered.push(row);
+              masuk += row.masuk;
+              keluar += row.keluar;
+            }
+          }
+
+          const last = filtered.length > 0 ? filtered[filtered.length - 1] : null;
+          return {
+            valid: true,
+            error: "",
+            start: start,
+            end: end,
+            filtered: filtered,
+            totals: {
+              masuk: masuk,
+              keluar: keluar,
+              selisih: masuk - keluar,
+              saldoAkhir: last ? last.saldo : 0,
+            },
+            undatedCount: undatedCount,
+          };
+        }
+
+        function renderRecapSummary() {
+          const recap = computeRecap();
+          const t = recap.totals;
+
+          els.pdfTotalMasuk.textContent = formatRupiah(t.masuk);
+          els.pdfTotalKeluar.textContent = formatRupiah(t.keluar);
+          els.pdfTotalSelisih.textContent = formatRupiah(t.selisih);
+          els.pdfTotalSelisih.classList.remove("amt-in", "amt-out");
+          if (t.selisih > 0) els.pdfTotalSelisih.classList.add("amt-in");
+          if (t.selisih < 0) els.pdfTotalSelisih.classList.add("amt-out");
+
+          if (!recap.valid) {
+            els.pdfMatchCount.textContent = "Rentang belum valid";
+            els.downloadPdfBtn.disabled = true;
+            setPdfFeedback(recap.error, "error");
+            return;
+          }
+
+          els.pdfMatchCount.textContent = recap.filtered.length + " transaksi";
+          els.downloadPdfBtn.disabled = recap.filtered.length === 0;
+
+          if (getActiveRows().length === 0) {
+            setPdfFeedback("Belum ada data untuk direkap ke PDF.", "");
+          } else if (recap.filtered.length === 0) {
+            setPdfFeedback("Tidak ada transaksi pada rentang tanggal ini.", "");
+          } else if (recap.undatedCount > 0) {
+            setPdfFeedback(
+              recap.undatedCount + " baris tanpa tanggal tidak dimasukkan dalam rekap.",
+              ""
+            );
+          } else {
+            setPdfFeedback("", "");
+          }
+        }
+
+        function formatPct(value) {
+          const n = Number(value) || 0;
+          return pctFormatter.format(n) + "%";
+        }
+
+        function parseCategoryFromText(text) {
+          const match = String(text || "").match(ALLOC_TAG_RE);
+          return match ? match[1].toLowerCase() : null;
+        }
+
+        function stripCategoryPrefix(text) {
+          return String(text || "").replace(ALLOC_TAG_RE, "");
+        }
+
+        function getCategoryMeta(key) {
+          for (let i = 0; i < ALLOC_CATEGORIES.length; i += 1) {
+            if (ALLOC_CATEGORIES[i].key === key) return ALLOC_CATEGORIES[i];
+          }
+          return null;
+        }
+
+        function clearCategoryError(resetFeedback) {
+          state.categoryError = false;
+          if (resetFeedback && els.formFeedback.textContent === CATEGORY_ERROR_TEXT) {
+            setFormFeedback(DEFAULT_FORM_HINT, "");
+          }
+        }
+
+        function applyCategoryTag(categoryKey) {
+          const cat = getCategoryMeta(categoryKey);
+          if (!cat) return;
+
+          const currentValue = els.keteranganInput.value || "";
+          const remainder = stripCategoryPrefix(currentValue);
+
+          if (state.selectedCategory === categoryKey) {
+            state.selectedCategory = null;
+            els.keteranganInput.value = remainder;
+          } else {
+            state.selectedCategory = categoryKey;
+            els.keteranganInput.value = cat.tag + " " + remainder;
+            clearCategoryError(true);
+            if (!remainder.trim()) {
+              els.keteranganInput.focus();
+              const endPos = els.keteranganInput.value.length;
+              try {
+                els.keteranganInput.setSelectionRange(endPos, endPos);
+              } catch (_) {
+                // ignore selection errors on unsupported inputs
+              }
+            } else {
+              els.keluarInput.focus();
+            }
+          }
+
+          renderAllocationPanel();
+        }
+
+        function syncCategoryFromKeterangan() {
+          if (state.activeSheet !== "kasKeluarga") return;
+          state.selectedCategory = parseCategoryFromText(els.keteranganInput.value);
+        }
+
+        function computeAllocations() {
+          const rows = state.data.kasKeluarga || [];
+          let totalMasuk = 0;
+          let uncategorizedKeluar = 0;
+          const spentMap = {
+            donates: 0,
+            invests: 0,
+            wants: 0,
+            needs: 0,
+          };
+
+          for (let i = 0; i < rows.length; i += 1) {
+            const row = rows[i];
+            if (row.masuk > 0) totalMasuk += row.masuk;
+            if (row.keluar > 0) {
+              const catKey = parseCategoryFromText(row.keterangan);
+              if (catKey && Object.prototype.hasOwnProperty.call(spentMap, catKey)) {
+                spentMap[catKey] += row.keluar;
+              } else {
+                uncategorizedKeluar += row.keluar;
+              }
+            }
+          }
+
+          const previewAmount =
+            state.activeSheet === "kasKeluarga" && state.selectedCategory
+              ? parseMoneyInput(els.keluarInput)
+              : 0;
+
+          let totalCategorized = 0;
+          const items = ALLOC_CATEGORIES.map(function (cat) {
+            const spent = spentMap[cat.key];
+            const quota = (totalMasuk * cat.pct) / 100;
+            const isSelected = state.selectedCategory === cat.key;
+            const preview = isSelected ? previewAmount : 0;
+            const projected = spent + preview;
+            const remaining = quota - projected;
+            const actualPctOfMasuk = totalMasuk > 0 ? (spent / totalMasuk) * 100 : 0;
+            const projectedPctOfMasuk = totalMasuk > 0 ? (projected / totalMasuk) * 100 : 0;
+            const actualPctOfQuota = quota > 0 ? (spent / quota) * 100 : 0;
+            const previewPctOfQuota = quota > 0 ? (preview / quota) * 100 : 0;
+
+            totalCategorized += spent;
+
+            return {
+              key: cat.key,
+              label: cat.label,
+              tag: cat.tag,
+              pct: cat.pct,
+              color: cat.color,
+              soft: cat.soft,
+              spent: spent,
+              preview: preview,
+              projected: projected,
+              quota: quota,
+              remaining: remaining,
+              isSelected: isSelected,
+              isOver: projected > quota && quota > 0,
+              actualPctOfMasuk: actualPctOfMasuk,
+              projectedPctOfMasuk: projectedPctOfMasuk,
+              actualPctOfQuota: actualPctOfQuota,
+              previewPctOfQuota: previewPctOfQuota,
+            };
+          });
+
+          return {
+            totalMasuk: totalMasuk,
+            totalCategorized: totalCategorized,
+            uncategorizedKeluar: uncategorizedKeluar,
+            previewAmount: previewAmount,
+            items: items,
+          };
+        }
+
+        function renderAllocationPanel() {
+          const isKeluarga = state.activeSheet === "kasKeluarga";
+          els.allocSection.classList.toggle("hidden", !isKeluarga);
+          if (!isKeluarga) return;
+
+          const keluarVal = parseMoneyInput(els.keluarInput);
+          const detectedCat = parseCategoryFromText(els.keteranganInput.value);
+          const isRequiredPending = keluarVal > 0 && !detectedCat;
+          if (!isRequiredPending && state.categoryError) {
+            clearCategoryError(true);
+          }
+
+          els.allocReqText.classList.toggle("hidden", !isRequiredPending);
+          els.allocReqText.classList.toggle("is-error", isRequiredPending && state.categoryError);
+          els.allocGrid.classList.toggle("has-error", state.categoryError);
+          els.allocGrid.setAttribute("aria-invalid", state.categoryError ? "true" : "false");
+          els.allocErrorMsg.classList.toggle("hidden", !state.categoryError);
+
+          for (let i = 0; i < els.allocButtons.length; i += 1) {
+            const btn = els.allocButtons[i];
+            const active = btn.dataset.category === state.selectedCategory;
+            btn.classList.toggle("active", active);
+            btn.setAttribute("aria-pressed", active ? "true" : "false");
+          }
+
+          const alloc = computeAllocations();
+          els.allocRefText.textContent = "Acuan 100%: " + formatRupiah(alloc.totalMasuk);
+
+          if (alloc.totalMasuk <= 0) {
+            els.allocEmpty.classList.remove("hidden");
+            els.allocContent.classList.add("hidden");
+            return;
+          }
+
+          els.allocEmpty.classList.add("hidden");
+          els.allocContent.classList.remove("hidden");
+
+          const totalWithPreview = alloc.totalCategorized + alloc.previewAmount;
+          const totalPct = (totalWithPreview / alloc.totalMasuk) * 100;
+          els.allocOverviewRatio.textContent =
+            formatRupiah(totalWithPreview) +
+            " / " +
+            formatRupiah(alloc.totalMasuk) +
+            " (" +
+            formatPct(totalPct) +
+            ")";
+
+          // Build stacked overview bar
+          els.allocStackBar.textContent = "";
+          let stackUsedPct = 0;
+          for (let i = 0; i < alloc.items.length; i += 1) {
+            const item = alloc.items[i];
+            if (item.spent > 0 && stackUsedPct < 100) {
+              const segPct = Math.min(item.actualPctOfMasuk, 100 - stackUsedPct);
+              if (segPct > 0) {
+                const seg = document.createElement("div");
+                seg.className = "alloc-stack-seg";
+                seg.style.width = segPct.toFixed(2) + "%";
+                seg.style.backgroundColor = item.isOver ? "#b91c1c" : item.color;
+                els.allocStackBar.appendChild(seg);
+                stackUsedPct += segPct;
+              }
+            }
+            if (item.preview > 0 && stackUsedPct < 100) {
+              const rawPreviewPct = (item.preview / alloc.totalMasuk) * 100;
+              const prevSegPct = Math.min(rawPreviewPct, 100 - stackUsedPct);
+              if (prevSegPct > 0) {
+                const pSeg = document.createElement("div");
+                pSeg.className = "alloc-stack-seg preview";
+                pSeg.style.width = prevSegPct.toFixed(2) + "%";
+                pSeg.style.backgroundColor = item.isOver ? "#b91c1c" : item.color;
+                els.allocStackBar.appendChild(pSeg);
+                stackUsedPct += prevSegPct;
+              }
+            }
+          }
+
+          const noteParts = [];
+          if (alloc.previewAmount > 0 && state.selectedCategory) {
+            const selectedMeta = getCategoryMeta(state.selectedCategory);
+            if (selectedMeta) {
+              noteParts.push(
+                "Simulasi " + selectedMeta.label + ": +" + formatRupiah(alloc.previewAmount)
+              );
+            }
+          }
+          if (alloc.uncategorizedKeluar > 0) {
+            noteParts.push(
+              "Pengeluaran tanpa kategori: " + formatRupiah(alloc.uncategorizedKeluar)
+            );
+          }
+          if (noteParts.length > 0) {
+            els.allocOverviewNote.textContent = noteParts.join(" · ");
+            els.allocOverviewNote.classList.remove("hidden");
+          } else {
+            els.allocOverviewNote.textContent = "";
+            els.allocOverviewNote.classList.add("hidden");
+          }
+
+          // Build 4 individual indicator rows
+          els.allocRows.textContent = "";
+          for (let i = 0; i < alloc.items.length; i += 1) {
+            const item = alloc.items[i];
+
+            const rowEl = document.createElement("div");
+            rowEl.className = "alloc-row";
+            rowEl.style.setProperty("--cat-color", item.color);
+            rowEl.style.setProperty("--cat-soft", item.soft);
+            if (item.isSelected) rowEl.classList.add("is-selected");
+            if (item.isOver) rowEl.classList.add("is-over");
+
+            const headEl = document.createElement("div");
+            headEl.className = "alloc-row-head";
+
+            const labelEl = document.createElement("span");
+            labelEl.className = "alloc-row-label";
+
+            const dotEl = document.createElement("span");
+            dotEl.className = "alloc-btn-dot";
+            dotEl.setAttribute("aria-hidden", "true");
+            labelEl.appendChild(dotEl);
+
+            const nameNode = document.createTextNode(item.label + " ");
+            labelEl.appendChild(nameNode);
+
+            const targetEl = document.createElement("span");
+            targetEl.className = "alloc-row-target";
+            targetEl.textContent = "(" + item.pct + "%)";
+            labelEl.appendChild(targetEl);
+
+            const amtEl = document.createElement("span");
+            amtEl.className = "alloc-row-amounts";
+            const strongSpent = document.createElement("strong");
+            strongSpent.textContent = formatRupiah(item.projected);
+            amtEl.appendChild(strongSpent);
+            amtEl.appendChild(document.createTextNode(" / " + formatRupiah(item.quota)));
+
+            headEl.appendChild(labelEl);
+            headEl.appendChild(amtEl);
+
+            const trackEl = document.createElement("div");
+            trackEl.className = "alloc-track";
+            trackEl.setAttribute("role", "progressbar");
+            trackEl.setAttribute("aria-label", "Pemakaian kategori " + item.label);
+            trackEl.setAttribute("aria-valuemin", "0");
+            trackEl.setAttribute("aria-valuemax", "100");
+            trackEl.setAttribute(
+              "aria-valuenow",
+              String(Math.min(100, Math.round(item.actualPctOfQuota + item.previewPctOfQuota)))
+            );
+
+            const fillWidth = Math.min(100, Math.max(0, item.actualPctOfQuota));
+            const previewWidth = Math.min(100 - fillWidth, Math.max(0, item.previewPctOfQuota));
+
+            const fillEl = document.createElement("div");
+            fillEl.className = "alloc-fill" + (item.isOver ? " over" : "");
+            fillEl.style.width = fillWidth.toFixed(2) + "%";
+            trackEl.appendChild(fillEl);
+
+            if (previewWidth > 0) {
+              const prevEl = document.createElement("div");
+              prevEl.className = "alloc-preview" + (item.isOver ? " over" : "");
+              prevEl.style.width = previewWidth.toFixed(2) + "%";
+              trackEl.appendChild(prevEl);
+            }
+
+            const metaEl = document.createElement("div");
+            metaEl.className = "alloc-row-meta";
+
+            const pctEl = document.createElement("span");
+            pctEl.textContent =
+              formatPct(item.projectedPctOfMasuk) + " dari target " + item.pct + "%";
+
+            const statusEl = document.createElement("span");
+            if (item.isOver) {
+              statusEl.className = "alloc-status-over";
+              statusEl.textContent = "Melebihi jatah " + formatRupiah(Math.abs(item.remaining));
+            } else {
+              statusEl.className = "alloc-status-ok";
+              statusEl.textContent =
+                (item.preview > 0 ? "Sisa setelah simpan " : "Sisa jatah ") +
+                formatRupiah(item.remaining);
+            }
+
+            metaEl.appendChild(pctEl);
+            metaEl.appendChild(statusEl);
+
+            rowEl.appendChild(headEl);
+            rowEl.appendChild(trackEl);
+            rowEl.appendChild(metaEl);
+
+            els.allocRows.appendChild(rowEl);
+          }
+        }
+
+        function renderActiveView() {
+          applyTabLabels();
+          const rows = getActiveRows();
+          renderBalance(rows);
+          renderAllocationPanel();
+          renderTable(rows);
+          renderRecapSummary();
+        }
+
+        function switchTab(sheetKey) {
+          if (!SHEET_META[sheetKey] || state.activeSheet === sheetKey) return;
+          state.activeSheet = sheetKey;
+          state.categoryError = false;
+          if (sheetKey === "kasKeluarga") {
+            syncCategoryFromKeterangan();
+          }
+          setFormFeedback(DEFAULT_FORM_HINT, "");
+          renderActiveView();
+        }
+
+        function setRefreshing(active) {
+          state.isLoading = active;
+          els.refreshBtn.disabled = active;
+          els.retryBtn.disabled = active;
+          els.refreshIcon.classList.toggle("spin", active);
+        }
+
+        async function loadData() {
+          clearError();
+          setRefreshing(true);
+          if (!state.hasLoaded) {
+            renderActiveView();
+          }
+
+          try {
+            const urlObj = new URL(SCRIPT_URL);
+            urlObj.searchParams.set("_t", String(Date.now()));
+
+            const res = await fetch(urlObj.toString(), {
+              method: "GET",
+              redirect: "follow",
+            });
+
+            const text = await res.text();
+            if (!res.ok) {
+              throw new Error("Server mengembalikan status HTTP " + res.status + ".");
+            }
+
+            const parsed = parseScriptResponse(text);
+            if (
+              parsed &&
+              typeof parsed === "object" &&
+              (parsed.ok === false || parsed.success === false || parsed.status === "error")
+            ) {
+              throw new Error(
+                parsed.message || parsed.error || "Apps Script melaporkan kegagalan saat membaca data."
+              );
+            }
+
+            const keluargaRaw = pickValue(parsed || {}, ["kaskeluarga"]);
+            const usahaRaw = pickValue(parsed || {}, ["kasusaha"]);
+
+            if (keluargaRaw === undefined && usahaRaw === undefined) {
+              const err = new Error("OLD_SCHEMA");
+              err.code = "OLD_SCHEMA";
+              throw err;
+            }
+
+            state.data.kasKeluarga = normalizeSheetRows(keluargaRaw || []);
+            state.data.kasUsaha = normalizeSheetRows(usahaRaw || []);
+            state.hasLoaded = true;
+          } catch (err) {
+            const info = mapFetchError(err);
+            setError(info.title, info.message);
+          } finally {
+            setRefreshing(false);
+            renderActiveView();
+          }
+        }
+
+        async function handleSave(event) {
+          event.preventDefault();
+          if (state.isSaving) return;
+
+          const meta = getMeta();
+          const tanggal = els.tanggalInput.value.trim();
+          const keterangan = els.keteranganInput.value.trim();
+          const masuk = parseMoneyInput(els.masukInput);
+          const keluar = parseMoneyInput(els.keluarInput);
+
+          if (!tanggal) {
+            setFormFeedback("Tanggal wajib diisi.", "error");
+            els.tanggalInput.focus();
+            return;
+          }
+
+          if (!keterangan) {
+            setFormFeedback("Keterangan wajib diisi.", "error");
+            els.keteranganInput.focus();
+            return;
+          }
+
+          if (masuk === 0 && keluar === 0) {
+            setFormFeedback(
+              "Isi minimal salah satu nominal (" + meta.masukLabel + " atau " + meta.keluarLabel + ").",
+              "error"
+            );
+            els.masukInput.focus();
+            return;
+          }
+
+          if (state.activeSheet === "kasKeluarga" && keluar > 0) {
+            const activeCat = parseCategoryFromText(keterangan);
+            if (!activeCat) {
+              state.selectedCategory = null;
+              state.categoryError = true;
+              renderAllocationPanel();
+              setFormFeedback(CATEGORY_ERROR_TEXT, "error");
+              if (els.allocButtons.length > 0) {
+                els.allocButtons[0].focus();
+              }
+              return;
+            }
+          }
+
+          state.categoryError = false;
+          state.isSaving = true;
+          els.saveBtn.disabled = true;
+          els.saveBtn.textContent = "Menyimpan...";
+          setFormFeedback("Mengirim catatan ke " + meta.sheetName + "...", "");
+
+          const payload = {
+            sheet: meta.sheetName,
+            tanggal: tanggal,
+            keterangan: keterangan,
+            masuk: masuk,
+            keluar: keluar,
+          };
+
+          try {
+            const res = await fetch(SCRIPT_URL, {
+              method: "POST",
+              redirect: "follow",
+              headers: {
+                "Content-Type": "text/plain;charset=utf-8",
+              },
+              body: JSON.stringify(payload),
+            });
+
+            const text = await res.text();
+            if (!res.ok) {
+              throw new Error("Server mengembalikan status HTTP " + res.status + ".");
+            }
+
+            if (text && text.trim()) {
+              const result = parseScriptResponse(text);
+              if (
+                result &&
+                typeof result === "object" &&
+                (result.ok === false || result.success === false || result.status === "error")
+              ) {
+                throw new Error(
+                  result.message || result.error || "Gagal menyimpan catatan ke Google Sheet."
+                );
+              }
+            }
+
+            els.entryForm.reset();
+            state.selectedCategory = null;
+            state.categoryError = false;
+            els.tanggalInput.value = getTodayLocalISO();
+            renderAllocationPanel();
+            setFormFeedback("Catatan tersimpan. Memperbarui saldo...", "success");
+            els.keteranganInput.focus();
+            await loadData();
+            if (!state.hasError) {
+              setFormFeedback(
+                "Catatan berhasil disimpan ke tab " + meta.sheetName + ".",
+                "success"
+              );
+            }
+          } catch (err) {
+            const info = mapFetchError(err);
+            setFormFeedback(info.title + ".", "error");
+            setError(info.title, info.message);
+          } finally {
+            state.isSaving = false;
+            els.saveBtn.disabled = false;
+            els.saveBtn.textContent = "Simpan";
+          }
+        }
+
+        function handleDownloadPdf() {
+          const meta = getMeta();
+          const recap = computeRecap();
+          if (!recap.valid) {
+            setPdfFeedback(recap.error, "error");
+            return;
+          }
+          if (recap.filtered.length === 0) {
+            setPdfFeedback("Tidak ada transaksi pada rentang tanggal ini.", "error");
+            return;
+          }
+          if (!window.jspdf || !window.jspdf.jsPDF) {
+            setPdfFeedback(
+              "Pustaka PDF belum siap. Pastikan terhubung ke internet lalu muat ulang halaman.",
+              "error"
+            );
+            return;
+          }
+
+          try {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({
+              orientation: "portrait",
+              unit: "mm",
+              format: "a4",
+            });
+
+            if (typeof doc.autoTable !== "function") {
+              setPdfFeedback(
+                "Pustaka tabel PDF belum siap. Muat ulang halaman lalu coba kembali.",
+                "error"
+              );
+              return;
+            }
+
+            const pageWidth = doc.internal.pageSize.getWidth();
+            const marginX = 14;
+            const t = recap.totals;
+
+            // Header aksen & judul
+            doc.setFillColor(15, 118, 110);
+            doc.rect(marginX, 12, pageWidth - marginX * 2, 1.2, "F");
+
+            doc.setTextColor(15, 23, 42);
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(15);
+            doc.text(meta.pdfTitle, marginX, 21);
+
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(9.2);
+            doc.setTextColor(71, 85, 105);
+            doc.text(
+              "Periode: " +
+                formatDateCell(recap.start) +
+                " s.d. " +
+                formatDateCell(recap.end) +
+                "   |   " +
+                recap.filtered.length +
+                " transaksi",
+              marginX,
+              27
+            );
+
+            const printedAt = new Intl.DateTimeFormat("id-ID", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            }).format(new Date());
+            doc.text("Dicetak: " + printedAt, pageWidth - marginX, 27, {
+              align: "right",
+            });
+
+            // Tabel Ringkasan Total
+            doc.autoTable({
+              startY: 32,
+              margin: { left: marginX, right: marginX },
+              head: [[
+                "Total Masuk",
+                "Total Keluar",
+                "Selisih Periode",
+                meta.saldoLabel + " Akhir",
+              ]],
+              body: [[
+                formatRupiah(t.masuk),
+                formatRupiah(t.keluar),
+                formatRupiah(t.selisih),
+                formatRupiah(t.saldoAkhir),
+              ]],
+              theme: "grid",
+              styles: {
+                font: "helvetica",
+                fontSize: 9.5,
+                cellPadding: 3.4,
+                lineColor: [226, 232, 240],
+                lineWidth: 0.25,
+                textColor: [15, 23, 42],
+                halign: "right",
+              },
+              headStyles: {
+                fillColor: [241, 245, 249],
+                textColor: [51, 65, 85],
+                fontStyle: "bold",
+                halign: "right",
+              },
+              columnStyles: {
+                0: { textColor: [21, 128, 61], fontStyle: "bold" },
+                1: { textColor: [185, 28, 28], fontStyle: "bold" },
+                2: { fontStyle: "bold" },
+                3: { fontStyle: "bold" },
+              },
+              didParseCell: function (data) {
+                if (data.section === "body" && data.column.index === 2) {
+                  if (t.selisih > 0) data.cell.styles.textColor = [21, 128, 61];
+                  if (t.selisih < 0) data.cell.styles.textColor = [185, 28, 28];
+                }
+                if (data.section === "body" && data.column.index === 3 && t.saldoAkhir < 0) {
+                  data.cell.styles.textColor = [185, 28, 28];
+                }
+              },
+            });
+
+            // Tabel Daftar Transaksi (5 kolom)
+            const txStartY = (doc.lastAutoTable ? doc.lastAutoTable.finalY : 50) + 9;
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(10.5);
+            doc.setTextColor(15, 23, 42);
+            doc.text("Daftar Transaksi " + meta.label, marginX, txStartY);
+
+            const bodyRows = recap.filtered.map(function (r) {
+              return [
+                formatDateCell(r.tanggal),
+                r.keterangan || "—",
+                r.masuk ? formatRupiah(r.masuk) : "—",
+                r.keluar ? formatRupiah(r.keluar) : "—",
+                formatRupiah(r.saldo),
+              ];
+            });
+
+            doc.autoTable({
+              startY: txStartY + 3,
+              margin: { left: marginX, right: marginX, bottom: 16 },
+              head: [[
+                "Tanggal",
+                "Keterangan",
+                meta.masukLabel,
+                meta.keluarLabel,
+                meta.saldoLabel,
+              ]],
+              body: bodyRows,
+              foot: [[
+                "",
+                "Total Periode",
+                formatRupiah(t.masuk),
+                formatRupiah(t.keluar),
+                formatRupiah(t.saldoAkhir),
+              ]],
+              showHead: "everyPage",
+              showFoot: "lastPage",
+              theme: "grid",
+              styles: {
+                font: "helvetica",
+                fontSize: 8.5,
+                cellPadding: 2.8,
+                lineColor: [226, 232, 240],
+                lineWidth: 0.2,
+                textColor: [15, 23, 42],
+                overflow: "linebreak",
+              },
+              headStyles: {
+                fillColor: [241, 245, 249],
+                textColor: [51, 65, 85],
+                fontStyle: "bold",
+                halign: "right",
+              },
+              footStyles: {
+                fillColor: [241, 245, 249],
+                textColor: [15, 23, 42],
+                fontStyle: "bold",
+                halign: "right",
+              },
+              columnStyles: {
+                0: { halign: "left", cellWidth: 25 },
+                1: { halign: "left", cellWidth: 64 },
+                2: { halign: "right" },
+                3: { halign: "right" },
+                4: { halign: "right", fontStyle: "bold" },
+              },
+              didParseCell: function (data) {
+                const col = data.column.index;
+                if ((data.section === "head" || data.section === "foot") && col <= 1) {
+                  data.cell.styles.halign = "left";
+                }
+                if (data.section === "body") {
+                  const row = recap.filtered[data.row.index];
+                  if (col === 2) {
+                    data.cell.styles.textColor = row.masuk ? [21, 128, 61] : [148, 163, 184];
+                  } else if (col === 3) {
+                    data.cell.styles.textColor = row.keluar ? [185, 28, 28] : [148, 163, 184];
+                  } else if (col === 4 && row.saldo < 0) {
+                    data.cell.styles.textColor = [185, 28, 28];
+                  }
+                }
+                if (data.section === "foot") {
+                  if (col === 2) data.cell.styles.textColor = [21, 128, 61];
+                  if (col === 3) data.cell.styles.textColor = [185, 28, 28];
+                  if (col === 4 && t.saldoAkhir < 0) data.cell.styles.textColor = [185, 28, 28];
+                }
+              },
+            });
+
+            // Footer halaman
+            const totalPages = doc.internal.getNumberOfPages();
+            const pageHeight = doc.internal.pageSize.getHeight();
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(8);
+            doc.setTextColor(100, 116, 139);
+            for (let p = 1; p <= totalPages; p += 1) {
+              doc.setPage(p);
+              doc.text("Buku Kas Usaha & Keluarga · " + meta.label, marginX, pageHeight - 8);
+              doc.text(
+                "Halaman " + p + " dari " + totalPages,
+                pageWidth - marginX,
+                pageHeight - 8,
+                { align: "right" }
+              );
+            }
+
+            const fileName =
+              "rekap-" + meta.pdfSlug + "-" + recap.start + "_sd_" + recap.end + ".pdf";
+            doc.save(fileName);
+            setPdfFeedback("PDF berhasil diunduh: " + fileName, "success");
+          } catch (err) {
+            setPdfFeedback(
+              "Gagal membuat file PDF: " +
+                (err && err.message ? err.message : "kesalahan tidak dikenal"),
+              "error"
+            );
+          }
+        }
+
+        // Keyboard navigation for segmented tabs
+        const tabButtons = [els.tabKeluarga, els.tabUsaha];
+        for (let i = 0; i < tabButtons.length; i += 1) {
+          tabButtons[i].addEventListener("click", function () {
+            switchTab(this.dataset.sheet);
+          });
+          tabButtons[i].addEventListener("keydown", function (e) {
+            if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+              e.preventDefault();
+              const next = i === 0 ? tabButtons[1] : tabButtons[0];
+              next.focus();
+              switchTab(next.dataset.sheet);
+            }
+          });
+        }
+
+        for (let i = 0; i < moneyInputs.length; i += 1) {
+          moneyInputs[i].addEventListener("input", function () {
+            formatMoneyInputLive(this);
+            if (this === els.keluarInput && state.activeSheet === "kasKeluarga") {
+              if (parseMoneyInput(this) === 0) {
+                clearCategoryError(true);
+              }
+              renderAllocationPanel();
+            }
+          });
+        }
+
+        for (let i = 0; i < els.allocButtons.length; i += 1) {
+          els.allocButtons[i].addEventListener("click", function () {
+            applyCategoryTag(this.dataset.category);
+          });
+        }
+
+        els.keteranganInput.addEventListener("input", function () {
+          if (state.activeSheet === "kasKeluarga") {
+            const nextCat = parseCategoryFromText(this.value);
+            if (nextCat) {
+              clearCategoryError(true);
+            }
+            if (nextCat !== state.selectedCategory || nextCat) {
+              state.selectedCategory = nextCat;
+              renderAllocationPanel();
+            }
+          }
+        });
+
+        els.entryForm.addEventListener("submit", handleSave);
+        els.refreshBtn.addEventListener("click", loadData);
+        els.retryBtn.addEventListener("click", loadData);
+        els.pdfStartInput.addEventListener("change", renderRecapSummary);
+        els.pdfEndInput.addEventListener("change", renderRecapSummary);
+        els.downloadPdfBtn.addEventListener("click", handleDownloadPdf);
+
+        // Init
+        els.tanggalInput.value = getTodayLocalISO();
+        els.pdfStartInput.value = getMonthStartLocalISO();
+        els.pdfEndInput.value = getTodayLocalISO();
+        renderActiveView();
+        loadData();
+      })();
+    </script>
+  </body>
+</html>
