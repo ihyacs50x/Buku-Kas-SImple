@@ -8,40 +8,47 @@ interface LoginViewProps {
 
 export function LoginView({ onSignIn, isSigningIn, errorMessage }: LoginViewProps) {
   return (
-    <div className="min-h-screen bg-[#f8fafc] flex flex-col">
+    <div className="min-h-screen bg-[#f8fafc] flex flex-col overflow-x-clip">
       <header className="bg-white border-b border-slate-200">
-        <div className="max-w-[1040px] mx-auto px-6 py-4 flex items-center justify-between gap-8">
-          <span className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
+        <div className="max-w-[1040px] mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-3 sm:gap-8">
+          <span className="text-[15.5px] sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap min-w-0 truncate">
             Buku Kas Usaha &amp; Keluarga
           </span>
           <button
             type="button"
             onClick={onSignIn}
             disabled={isSigningIn}
-            className="h-10 px-4 rounded-lg bg-[#0f766e] text-white text-sm font-semibold hover:bg-[#115e59] disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#0f766e]/20"
+            className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-lg bg-[#0f766e] text-white text-[13px] sm:text-sm font-semibold hover:bg-[#115e59] disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#0f766e]/20"
           >
-            {isSigningIn ? 'Membuka...' : 'Masuk dengan Google'}
+            {isSigningIn ? (
+              'Membuka...'
+            ) : (
+              <>
+                <span className="sm:hidden">Masuk</span>
+                <span className="hidden sm:inline">Masuk dengan Google</span>
+              </>
+            )}
           </button>
         </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center px-6 py-12">
-        <div className="w-full max-w-[1040px] grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-          <section className="lg:col-span-7 bg-white border border-slate-200 rounded-[10px] p-8 sm:p-10 flex flex-col justify-between gap-8">
-            <div className="space-y-4">
+      <main className="flex-1 flex items-center justify-center px-4 sm:px-6 py-6 sm:py-12">
+        <div className="w-full max-w-[1040px] grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-stretch">
+          <section className="lg:col-span-7 bg-white border border-slate-200 rounded-[10px] p-5 sm:p-8 lg:p-10 flex flex-col justify-between gap-6 sm:gap-8">
+            <div className="space-y-3 sm:space-y-4">
               <p className="text-xs font-medium text-[#0f766e] tracking-tight">
                 Catatan Keuangan Pribadi &amp; Usaha
               </p>
               <h1
-                className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 leading-[1.18]"
+                className="text-[26px] sm:text-4xl font-bold tracking-tight text-slate-900 leading-[1.2]"
                 style={{ textWrap: 'balance' }}
               >
                 Kelola Kas Keluarga dan Kas Usaha dari satu tempat
               </h1>
-              <p className="text-[15px] text-slate-600 leading-relaxed max-w-xl">
+              <p className="text-sm sm:text-[15px] text-slate-600 leading-relaxed max-w-xl">
                 Masuk dengan akun Google Anda untuk menyimpan transaksi secara pribadi di cloud,
                 mengatur target alokasi 10/20/30/40, mengedit atau menghapus catatan kapan saja,
-                serta mengunduh rekap PDF dan cadangan JSON.
+                serta mengunduh rekap PDF dan cadangan data.
               </p>
             </div>
 
@@ -88,7 +95,7 @@ export function LoginView({ onSignIn, isSigningIn, errorMessage }: LoginViewProp
             </div>
           </section>
 
-          <section className="lg:col-span-5 bg-white border border-slate-200 rounded-[10px] p-8 flex flex-col justify-between gap-6">
+          <section className="lg:col-span-5 bg-white border border-slate-200 rounded-[10px] p-5 sm:p-8 flex flex-col justify-between gap-6">
             <div className="space-y-6">
               <div className="flex items-start gap-3.5">
                 <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
@@ -124,7 +131,7 @@ export function LoginView({ onSignIn, isSigningIn, errorMessage }: LoginViewProp
                 </div>
                 <div className="space-y-1">
                   <h2 className="text-sm font-semibold text-slate-900">
-                    Rekap PDF &amp; cadangan JSON
+                    Rekap PDF &amp; cadangan data
                   </h2>
                   <p className="text-sm text-slate-600 leading-relaxed">
                     Cetak laporan rentang tanggal rapi ke A4 dan simpan atau pulihkan salinan data kapan saja.

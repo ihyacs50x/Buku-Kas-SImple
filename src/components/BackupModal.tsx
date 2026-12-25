@@ -60,12 +60,12 @@ export function BackupModal({
     try {
       const fileName = downloadBackupFile(transactions, allocation);
       setStatus({
-        text: `Cadangan berhasil diunduh: ${fileName} (${transactions.length} transaksi).`,
+        text: `Salinan data berhasil diunduh: ${fileName} (${transactions.length} transaksi).`,
         type: 'success',
       });
     } catch (err) {
       setStatus({
-        text: err instanceof Error ? err.message : 'Gagal mengekspor cadangan JSON.',
+        text: err instanceof Error ? err.message : 'Gagal menyimpan salinan data.',
         type: 'error',
       });
     }
@@ -95,20 +95,20 @@ export function BackupModal({
   const handleExecuteImport = async () => {
     if (!preview || !preview.valid || !preview.payload || isImporting) return;
     setIsImporting(true);
-    setStatus({ text: 'Memproses impor data ke cloud...', type: '' });
+    setStatus({ text: 'Memproses pemulihan data...', type: '' });
 
     try {
       const result = await onImport(preview.payload, importMode);
       const desc =
         importMode === 'replace'
-          ? `Berhasil mengganti data (${result.deleted} lama dihapus, ${result.imported} baru diimpor).`
-          : `Berhasil menggabungkan ${result.imported} transaksi baru ke buku kas Anda.`;
+          ? `Berhasil mengganti data (${result.deleted} lama dihapus, ${result.imported} baru dipulihkan).`
+          : `Berhasil menggabungkan ${result.imported} transaksi ke buku kas Anda.`;
       setStatus({ text: desc, type: 'success' });
       setPreview(null);
       setSelectedFileName('');
     } catch (err) {
       setStatus({
-        text: err instanceof Error ? err.message : 'Gagal mengimpor cadangan JSON.',
+        text: err instanceof Error ? err.message : 'Gagal memulihkan salinan data.',
         type: 'error',
       });
     } finally {
@@ -129,7 +129,7 @@ export function BackupModal({
       <div className="w-full max-w-lg bg-white border border-slate-200 rounded-[10px] overflow-hidden max-h-[90vh] flex flex-col">
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4 shrink-0">
           <h2 id="backupModalTitle" className="text-[15px] font-semibold text-slate-900">
-            Cadangan &amp; Pemulihan JSON
+            Cadangan &amp; Pulihkan Data
           </h2>
           <button
             type="button"
@@ -144,28 +144,29 @@ export function BackupModal({
         <div className="p-5 flex flex-col gap-5 overflow-y-auto">
           {/* Export section */}
           <div className="flex flex-col gap-2.5">
-            <h3 className="text-sm font-semibold text-slate-900">Ekspor Cadangan</h3>
+            <h3 className="text-sm font-semibold text-slate-900">Simpan Salinan Data</h3>
             <p className="text-[13.5px] text-slate-600 leading-relaxed">
-              Unduh seluruh transaksi Kas Keluarga, Kas Usaha ({transactions.length} baris), dan
-              pengaturan persentase alokasi ({allocation.donatesPct}/{allocation.investsPct}/
-              {allocation.wantsPct}/{allocation.needsPct}) ke file <code className="font-mono text-xs">.json</code>.
+              Unduh salinan seluruh transaksi Kas Keluarga, Kas Usaha ({transactions.length} baris),
+              dan pengaturan persentase ({allocation.donatesPct}/{allocation.investsPct}/
+              {allocation.wantsPct}/{allocation.needsPct}) ke perangkat Anda.
             </p>
             <div>
               <button
                 type="button"
                 onClick={handleExport}
-                className="h-10 px-4 rounded-lg bg-[#0f766e] text-white text-sm font-semibold hover:bg-[#115e59] inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+                className="h-10 px-4 w-full sm:w-auto rounded-lg bg-[#0f766e] text-white text-sm font-semibold hover:bg-[#115e59] inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Download className="w-4 h-4" aria-hidden="true" />
-                <span>Unduh File JSON</span>
+                <span>Unduh Salinan Data</span>
               </button>
             </div>
           </div>
 
           <div className="border-t border-slate-200 pt-5 flex flex-col gap-3">
-            <h3 className="text-sm font-semibold text-slate-900">Impor dari File JSON</h3>
+            <h3 className="text-sm font-semibold text-slate-900">Pulihkan dari Salinan</h3>
             <p className="text-[13.5px] text-slate-600 leading-relaxed">
-              Pilih file cadangan sebelumnya untuk memulihkan atau menggabungkan catatan ke akun Anda.
+              Pilih file cadangan yang pernah Anda simpan sebelumnya untuk memulihkan atau
+              menggabungkan catatan ke akun Anda.
             </p>
 
             <input
@@ -181,10 +182,10 @@ export function BackupModal({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isImporting}
-                className="h-10 px-4 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium hover:bg-slate-100 disabled:opacity-60 inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+                className="h-10 px-4 w-full sm:w-auto rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium hover:bg-slate-100 disabled:opacity-60 inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Upload className="w-4 h-4" aria-hidden="true" />
-                <span>Pilih File JSON</span>
+                <span>Pilih File Cadangan</span>
               </button>
               {selectedFileName && (
                 <span className="text-xs text-slate-500 truncate max-w-[260px]">
@@ -271,10 +272,10 @@ export function BackupModal({
                     }`}
                   >
                     {isImporting
-                      ? 'Mengimpor...'
+                      ? 'Memproses...'
                       : importMode === 'replace'
-                        ? 'Ganti & Impor'
-                        : 'Impor Sekarang'}
+                        ? 'Ganti & Pulihkan'
+                        : 'Pulihkan Sekarang'}
                   </button>
                 </div>
               </div>

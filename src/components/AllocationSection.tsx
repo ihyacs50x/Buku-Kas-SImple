@@ -169,7 +169,7 @@ export function AllocationSection({
           )}
         </span>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-x-3 gap-y-1 flex-wrap">
           {!compact && (
             <span className="text-xs text-slate-500 font-mono tabular-nums">
               Acuan 100%: {formatRupiah(computed.totalMasuk)}
@@ -192,7 +192,7 @@ export function AllocationSection({
         role="group"
         aria-label="Pilih jenis pengeluaran"
         aria-invalid={categoryError ? 'true' : 'false'}
-        className="grid grid-cols-2 sm:grid-cols-4 gap-2.5"
+        className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5"
       >
         {ALLOC_CATEGORIES.map((cat, idx) => {
           const active = selectedCategory === cat.key;
@@ -213,7 +213,7 @@ export function AllocationSection({
                     }
                   : undefined
               }
-              className={`h-11 sm:h-[42px] px-3 rounded-lg border text-[13px] font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#0f766e]/20 ${
+              className={`h-11 sm:h-[42px] px-2 sm:px-3 rounded-lg border text-[12.5px] sm:text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#0f766e]/20 ${
                 active
                   ? 'text-slate-900'
                   : categoryError

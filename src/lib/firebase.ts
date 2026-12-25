@@ -64,7 +64,7 @@ export function handleFirestoreError(
 export function getFriendlyFirestoreMessage(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err || '');
   if (raw.includes('Quota exceeded')) {
-    return 'Kuota harian database sedang penuh dan akan direset besok. Silakan coba lagi nanti atau simpan cadangan JSON Anda.';
+    return 'Kuota harian database sedang penuh dan akan direset besok. Silakan coba lagi nanti atau simpan cadangan data Anda.';
   }
   if (raw.includes('Missing or insufficient permissions') || raw.includes('PERMISSION_DENIED')) {
     return 'Akses ditolak. Pastikan Anda masuk dengan akun Google terverifikasi dan data sesuai ketentuan.';

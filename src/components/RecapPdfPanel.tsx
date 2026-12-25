@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Download } from 'lucide-react';
+import { Archive, Download } from 'lucide-react';
 import {
   SHEET_META,
   SheetKey,
@@ -15,9 +15,14 @@ import { generateRecapPdf } from '../lib/pdfExport';
 interface RecapPdfPanelProps {
   activeSheet: SheetKey;
   rows: TransactionWithBalance[];
+  onOpenBackup: () => void;
 }
 
-export function RecapPdfPanel({ activeSheet, rows }: RecapPdfPanelProps) {
+export function RecapPdfPanel({
+  activeSheet,
+  rows,
+  onOpenBackup,
+}: RecapPdfPanelProps) {
   const meta = SHEET_META[activeSheet];
   const [startDate, setStartDate] = useState(getMonthStartLocalISO);
   const [endDate, setEndDate] = useState(getTodayLocalISO);
@@ -237,6 +242,25 @@ export function RecapPdfPanel({ activeSheet, rows }: RecapPdfPanelProps) {
             {hintText}
           </p>
         )}
+
+        <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5 min-w-0">
+            <h3 className="text-[13.5px] font-semibold text-slate-900">
+              Cadangan &amp; Pulihkan Data
+            </h3>
+            <p className="text-[13px] text-slate-500 leading-snug">
+              Simpan salinan atau pulihkan seluruh catatan Kas Keluarga dan Kas Usaha Anda.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenBackup}
+            className="h-11 sm:h-10 px-4 w-full sm:w-auto rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium hover:bg-slate-100 hover:border-slate-400 inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#0f766e]/16"
+          >
+            <Archive className="w-4 h-4 shrink-0 text-slate-600" aria-hidden="true" />
+            <span>Cadangan &amp; Pulihkan Data</span>
+          </button>
+        </div>
       </div>
     </section>
   );

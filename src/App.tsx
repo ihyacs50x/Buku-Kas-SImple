@@ -14,7 +14,7 @@ import {
   Timestamp,
   where,
 } from 'firebase/firestore';
-import { Database, LogOut } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import {
   AllocationRatios,
   BackupPayloadV1,
@@ -369,42 +369,25 @@ export default function App() {
   const displayName = user.displayName || user.email || 'Pengguna';
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f8fafc]">
+    <div className="min-h-screen flex flex-col bg-[#f8fafc] overflow-x-clip">
       {/* Clean 3-zone top bar */}
       <header className="bg-white border-b border-slate-200">
-        <div className="max-w-[1040px] mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4 sm:gap-8">
-          <h1 className="text-[17px] sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 truncate">
+        <div className="max-w-[1040px] mx-auto px-4 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-2.5 sm:gap-8">
+          <h1 className="text-[15.5px] sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap min-w-0 truncate">
             Buku Kas Usaha &amp; Keluarga
           </h1>
 
-          <div className="hidden md:flex items-center gap-6 text-sm text-slate-600 min-w-0">
-            <span className="truncate max-w-[240px]" title={displayName}>
+          <div className="flex items-center gap-3 sm:gap-5 shrink-0 min-w-0">
+            <span
+              className="hidden md:inline text-sm text-slate-600 truncate max-w-[240px]"
+              title={displayName}
+            >
               {displayName}
             </span>
             <button
               type="button"
-              onClick={() => setShowBackupModal(true)}
-              className="hover:text-slate-900 transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-            >
-              <Database className="w-4 h-4" aria-hidden="true" />
-              <span>Cadangan JSON</span>
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowBackupModal(true)}
-              aria-label="Cadangan JSON"
-              className="md:hidden h-9 px-3 rounded-lg border border-slate-300 bg-white text-slate-700 text-[13px] font-medium hover:bg-slate-100 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Database className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>JSON</span>
-            </button>
-            <button
-              type="button"
               onClick={handleSignOut}
-              className="h-9 px-3.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-[13px] font-medium hover:bg-slate-100 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+              className="h-9 px-3 sm:px-3.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-[13px] font-medium hover:bg-slate-100 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             >
               <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Keluar</span>
@@ -515,7 +498,11 @@ export default function App() {
           onDelete={(tx) => setDeletingTx(tx)}
         />
 
-        <RecapPdfPanel activeSheet={activeSheet} rows={activeRows} />
+        <RecapPdfPanel
+          activeSheet={activeSheet}
+          rows={activeRows}
+          onOpenBackup={() => setShowBackupModal(true)}
+        />
         </div>
       </main>
 
@@ -554,7 +541,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg border text-sm font-medium shadow-sm ${
+          className={`fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:max-w-sm z-50 px-4 py-2.5 rounded-lg border text-sm font-medium shadow-sm ${
             toast.type === 'error'
               ? 'bg-[#fef2f2] border-[#fecaca] text-[#991b1b]'
               : 'bg-slate-900 border-slate-800 text-white'

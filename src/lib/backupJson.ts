@@ -92,17 +92,17 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
   try {
     parsed = JSON.parse(rawText);
   } catch {
-    return emptyFail('File JSON tidak valid atau rusak. Pastikan file berasal dari ekspor cadangan.');
+    return emptyFail('File cadangan tidak valid atau rusak. Pastikan file berasal dari aplikasi ini.');
   }
 
   if (!parsed || typeof parsed !== 'object') {
-    return emptyFail('Format isi file JSON tidak dikenali.');
+    return emptyFail('Format isi file cadangan tidak dikenali.');
   }
 
   const obj = parsed as Record<string, unknown>;
   const rawTxList = obj.transactions;
   if (!Array.isArray(rawTxList)) {
-    return emptyFail('File JSON tidak memiliki daftar "transactions" yang valid.');
+    return emptyFail('File cadangan tidak memiliki daftar transaksi yang valid.');
   }
 
   let allocation: AllocationRatios = { ...DEFAULT_ALLOCATION };
