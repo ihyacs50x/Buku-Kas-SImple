@@ -47,6 +47,10 @@ service cloud.firestore {
       return val == null || val in ['donates', 'invests', 'wants', 'needs'];
     }
 
+    function isValidWallet(val) {
+      return val == null || val in ['bank', 'cash'];
+    }
+
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
@@ -74,8 +78,8 @@ service cloud.firestore {
     }
 
     function isValidTransaction(data, userId) {
-      return data.keys().hasAll(['ownerId', 'sheet', 'tanggal', 'keterangan', 'category', 'masuk', 'keluar', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'sheet', 'tanggal', 'keterangan', 'category', 'masuk', 'keluar', 'createdAt', 'updatedAt'])
+      return data.keys().hasAll(['ownerId', 'sheet', 'tanggal', 'keterangan', 'category', 'wallet', 'masuk', 'keluar', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'sheet', 'tanggal', 'keterangan', 'category', 'wallet', 'masuk', 'keluar', 'createdAt', 'updatedAt'])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
         && data.ownerId == userId
@@ -84,10 +88,12 @@ service cloud.firestore {
         && data.tanggal.matches('^\\d{4}-\\d{2}-\\d{2}$')
         && isValidString(data.keterangan, 1, 240)
         && isValidCategory(data.category)
+        && isValidWallet(data.wallet)
         && isValidAmount(data.masuk)
         && isValidAmount(data.keluar)
         && (data.masuk > 0 || data.keluar > 0)
-        && (data.sheet != 'kasUsaha' || data.category == null)
+        && (data.sheet != 'kasUsaha' || (data.category == null && data.wallet == null))
+        && (data.sheet != 'kasKeluarga' || data.wallet in ['bank', 'cash'])
         && (!(data.sheet == 'kasKeluarga' && data.keluar > 0) || data.category in ['donates', 'invests', 'wants', 'needs'])
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -163,7 +169,7 @@ service cloud.firestore {
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['sheet', 'tanggal', 'keterangan', 'category', 'masuk', 'keluar', 'updatedAt']);
+          && incoming().diff(existing()).affectedKeys().hasOnly(['sheet', 'tanggal', 'keterangan', 'category', 'wallet', 'masuk', 'keluar', 'updatedAt']);
 
         allow delete: if isVerified() && isValidId(userId) && isValidId(txId) && isOwner(userId);
       }

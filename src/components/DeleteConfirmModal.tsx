@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { SHEET_META, TransactionWithBalance } from '../types/cashbook';
-import { formatDateDisplay, formatRupiah } from '../lib/format';
+import {
+  formatDateDisplay,
+  formatRupiah,
+  getRowWallet,
+  getWalletShortLabel,
+} from '../lib/format';
 
 interface DeleteConfirmModalProps {
   transaction: TransactionWithBalance | null;
@@ -33,6 +38,7 @@ export function DeleteConfirmModal({
   if (!transaction) return null;
 
   const meta = SHEET_META[transaction.sheet];
+  const wallet = getRowWallet(transaction);
 
   const handleConfirm = async () => {
     if (isDeleting) return;
@@ -50,7 +56,7 @@ export function DeleteConfirmModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#2b0b12]/40 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="deleteModalTitle"
@@ -58,40 +64,45 @@ export function DeleteConfirmModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-md bg-white border border-slate-200 rounded-[10px] overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
-          <h2 id="deleteModalTitle" className="text-[15px] font-semibold text-slate-900">
+      <div className="w-full max-w-md bg-white border border-[#e7dfd8] rounded-[10px] overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#e7dfd8] flex items-center justify-between gap-4">
+          <h2 id="deleteModalTitle" className="text-[15px] font-semibold text-[#1f1718]">
             Hapus Transaksi?
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup konfirmasi hapus"
-            className="w-8 h-8 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 inline-flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 rounded-md text-[#7a6c6d] hover:bg-[#f4eee9] hover:text-[#1f1718] inline-flex items-center justify-center cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
         <div className="p-5 flex flex-col gap-4">
-          <p className="text-sm text-slate-600 leading-relaxed">
+          <p className="text-sm text-[#5c4f50] leading-relaxed">
             Catatan ini akan dihapus permanen dari <strong>{meta.label}</strong> dan saldo berjalan
             akan dihitung ulang otomatis.
           </p>
 
-          <div className="rounded-lg bg-slate-100 border border-slate-200 px-3.5 py-3 text-sm space-y-1">
-            <div className="font-semibold text-slate-900 break-words">
+          <div className="rounded-lg bg-[#f4eee9] border border-[#e7dfd8] px-3.5 py-3 text-sm space-y-1">
+            <div className="font-semibold text-[#1f1718] break-words">
               {transaction.keterangan}
             </div>
-            <div className="text-xs text-slate-600 font-mono tabular-nums flex flex-wrap gap-x-3 gap-y-1">
+            <div className="text-xs text-[#5c4f50] font-mono tabular-nums flex flex-wrap gap-x-3 gap-y-1">
               <span>{formatDateDisplay(transaction.tanggal)}</span>
+              {wallet && (
+                <span className="font-sans text-[#7a6c6d]">
+                  {getWalletShortLabel(wallet)}
+                </span>
+              )}
               {transaction.masuk > 0 && (
                 <span className="text-[#15803d]">
                   Masuk {formatRupiah(transaction.masuk)}
                 </span>
               )}
               {transaction.keluar > 0 && (
-                <span className="text-[#b91c1c]">
+                <span className="text-[#c81e1e]">
                   Keluar {formatRupiah(transaction.keluar)}
                 </span>
               )}
@@ -99,7 +110,7 @@ export function DeleteConfirmModal({
           </div>
 
           {error && (
-            <p role="alert" className="text-sm font-medium text-[#b91c1c]">
+            <p role="alert" className="text-sm font-medium text-[#c81e1e]">
               {error}
             </p>
           )}
@@ -108,7 +119,7 @@ export function DeleteConfirmModal({
             <button
               type="button"
               onClick={onClose}
-              className="h-10 px-4 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm font-medium hover:bg-slate-100 cursor-pointer whitespace-nowrap shrink-0"
+              className="h-10 px-4 rounded-lg border border-[#d6cbc4] bg-white text-[#4a3e3f] text-sm font-medium hover:bg-[#f4eee9] cursor-pointer whitespace-nowrap shrink-0"
             >
               Batal
             </button>
@@ -116,7 +127,7 @@ export function DeleteConfirmModal({
               type="button"
               onClick={handleConfirm}
               disabled={isDeleting}
-              className="h-10 px-4 rounded-lg bg-[#b91c1c] text-white text-sm font-semibold hover:bg-[#991b1b] disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0"
+              className="h-10 px-4 rounded-lg bg-[#c81e1e] text-white text-sm font-semibold hover:bg-[#991b1b] disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0"
             >
               {isDeleting ? 'Menghapus...' : 'Hapus Permanen'}
             </button>

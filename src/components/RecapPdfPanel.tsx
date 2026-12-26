@@ -6,6 +6,7 @@ import {
   TransactionWithBalance,
 } from '../types/cashbook';
 import {
+  computeWalletBalances,
   formatRupiah,
   getMonthStartLocalISO,
   getTodayLocalISO,
@@ -31,6 +32,8 @@ export function RecapPdfPanel({
     type: '' | 'error' | 'success';
   }>({ text: '', type: '' });
 
+  const isKeluarga = activeSheet === 'kasKeluarga';
+
   const recap = useMemo(() => {
     const start = startDate.trim();
     const end = endDate.trim();
@@ -43,6 +46,8 @@ export function RecapPdfPanel({
         keluar: 0,
         selisih: 0,
         saldoAkhir: 0,
+        bankSaldo: 0,
+        cashSaldo: 0,
       };
     }
     if (start > end) {
@@ -54,13 +59,19 @@ export function RecapPdfPanel({
         keluar: 0,
         selisih: 0,
         saldoAkhir: 0,
+        bankSaldo: 0,
+        cashSaldo: 0,
       };
     }
 
     const filtered: TransactionWithBalance[] = [];
+    const upToEnd: TransactionWithBalance[] = [];
     let masuk = 0;
     let keluar = 0;
     for (const r of rows) {
+      if (r.tanggal <= end) {
+        upToEnd.push(r);
+      }
       if (r.tanggal >= start && r.tanggal <= end) {
         filtered.push(r);
         masuk += r.masuk;
@@ -68,6 +79,10 @@ export function RecapPdfPanel({
       }
     }
     const last = filtered.length > 0 ? filtered[filtered.length - 1] : null;
+    const walletTotals = isKeluarga
+      ? computeWalletBalances(upToEnd)
+      : { bankSaldo: 0, cashSaldo: 0 };
+
     return {
       valid: true,
       error: '',
@@ -76,8 +91,10 @@ export function RecapPdfPanel({
       keluar,
       selisih: masuk - keluar,
       saldoAkhir: last ? last.saldo : 0,
+      bankSaldo: walletTotals.bankSaldo,
+      cashSaldo: walletTotals.cashSaldo,
     };
-  }, [rows, startDate, endDate]);
+  }, [rows, startDate, endDate, isKeluarga]);
 
   const handleDownload = () => {
     if (!recap.valid) {
@@ -103,6 +120,12 @@ export function RecapPdfPanel({
           selisih: recap.selisih,
           saldoAkhir: recap.saldoAkhir,
         },
+        walletSummary: isKeluarga
+          ? {
+              bankSaldo: recap.bankSaldo,
+              cashSaldo: recap.cashSaldo,
+            }
+          : undefined,
       });
       setStatusMessage({ text: `PDF berhasil diunduh: ${fileName}`, type: 'success' });
     } catch (err) {
@@ -133,14 +156,14 @@ export function RecapPdfPanel({
 
   return (
     <section
-      className="bg-white border border-slate-200 rounded-[10px]"
+      className="bg-white border border-[#e7dfd8] rounded-[10px]"
       aria-labelledby="recapHeading"
     >
-      <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200 flex items-center justify-between gap-3">
-        <h2 id="recapHeading" className="text-[15px] font-semibold tracking-tight text-slate-900">
+      <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#e7dfd8] flex items-center justify-between gap-3">
+        <h2 id="recapHeading" className="text-[15px] font-semibold tracking-tight text-[#1f1718]">
           Rekap PDF {meta.label}
         </h2>
-        <span className="text-[13px] text-slate-500 whitespace-nowrap tabular-nums">
+        <span className="text-[13px] text-[#7a6c6d] whitespace-nowrap tabular-nums">
           {recap.valid ? `${recap.filtered.length} transaksi` : 'Rentang belum valid'}
         </span>
       </div>
@@ -148,7 +171,7 @@ export function RecapPdfPanel({
       <div className="p-4 sm:px-6 sm:py-5 flex flex-col gap-4">
         <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3.5 items-end">
           <div className="flex flex-col gap-1.5 min-w-0">
-            <label htmlFor="pdfStartInput" className="text-[13px] font-medium text-slate-600">
+            <label htmlFor="pdfStartInput" className="text-[13px] font-medium text-[#5c4f50]">
               Dari Tanggal
             </label>
             <input
@@ -159,12 +182,12 @@ export function RecapPdfPanel({
                 setStartDate(e.target.value);
                 setStatusMessage({ text: '', type: '' });
               }}
-              className="w-full h-11 sm:h-10 px-3 bg-white border border-slate-300 rounded-lg text-[13.5px] font-mono tabular-nums text-slate-900 outline-none hover:border-slate-400 focus:border-[#0f766e] focus:ring-3 focus:ring-[#0f766e]/16"
+              className="w-full h-11 sm:h-10 px-3 bg-white border border-[#d6cbc4] rounded-lg text-[13.5px] font-mono tabular-nums text-[#1f1718] outline-none hover:border-[#b9aba2] focus:border-[#6b1122] focus:ring-3 focus:ring-[#6b1122]/15"
             />
           </div>
 
           <div className="flex flex-col gap-1.5 min-w-0">
-            <label htmlFor="pdfEndInput" className="text-[13px] font-medium text-slate-600">
+            <label htmlFor="pdfEndInput" className="text-[13px] font-medium text-[#5c4f50]">
               Sampai Tanggal
             </label>
             <input
@@ -175,7 +198,7 @@ export function RecapPdfPanel({
                 setEndDate(e.target.value);
                 setStatusMessage({ text: '', type: '' });
               }}
-              className="w-full h-11 sm:h-10 px-3 bg-white border border-slate-300 rounded-lg text-[13.5px] font-mono tabular-nums text-slate-900 outline-none hover:border-slate-400 focus:border-[#0f766e] focus:ring-3 focus:ring-[#0f766e]/16"
+              className="w-full h-11 sm:h-10 px-3 bg-white border border-[#d6cbc4] rounded-lg text-[13.5px] font-mono tabular-nums text-[#1f1718] outline-none hover:border-[#b9aba2] focus:border-[#6b1122] focus:ring-3 focus:ring-[#6b1122]/15"
             />
           </div>
 
@@ -183,7 +206,7 @@ export function RecapPdfPanel({
             type="button"
             onClick={handleDownload}
             disabled={!recap.valid || recap.filtered.length === 0}
-            className="h-11 sm:h-10 px-4.5 w-full sm:w-auto rounded-lg border border-[#0f766e] bg-white text-[#0f766e] text-sm font-semibold hover:bg-[#f0fdfa] hover:border-[#115e59] hover:text-[#115e59] disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            className="h-11 sm:h-10 px-4.5 w-full sm:w-auto rounded-lg border border-[#6b1122] bg-white text-[#6b1122] text-sm font-semibold hover:bg-[#faf1f3] hover:border-[#4f0c19] hover:text-[#4f0c19] disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#c9a86a]/50"
           >
             <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Download PDF</span>
@@ -192,12 +215,12 @@ export function RecapPdfPanel({
 
         <div
           aria-live="polite"
-          className="pt-3.5 border-t border-slate-200 flex flex-col gap-1.5"
+          className="pt-3.5 border-t border-[#e7dfd8] flex flex-col gap-1.5"
         >
-          <span className="text-[12.5px] font-semibold text-slate-600">
+          <span className="text-[12.5px] font-semibold text-[#5c4f50]">
             Total Periode {meta.label}
           </span>
-          <div className="flex flex-wrap gap-x-6 gap-y-2 text-[13.5px] text-slate-500">
+          <div className="flex flex-wrap gap-x-6 gap-y-2 text-[13.5px] text-[#7a6c6d]">
             <span>
               Masuk{' '}
               <strong className="font-mono tabular-nums font-semibold text-[#15803d]">
@@ -206,7 +229,7 @@ export function RecapPdfPanel({
             </span>
             <span>
               Keluar{' '}
-              <strong className="font-mono tabular-nums font-semibold text-[#b91c1c]">
+              <strong className="font-mono tabular-nums font-semibold text-[#c81e1e]">
                 {formatRupiah(recap.keluar)}
               </strong>
             </span>
@@ -217,13 +240,37 @@ export function RecapPdfPanel({
                   recap.selisih > 0
                     ? 'text-[#15803d]'
                     : recap.selisih < 0
-                      ? 'text-[#b91c1c]'
-                      : 'text-slate-900'
+                      ? 'text-[#c81e1e]'
+                      : 'text-[#1f1718]'
                 }`}
               >
                 {formatRupiah(recap.selisih)}
               </strong>
             </span>
+            {isKeluarga && (
+              <>
+                <span>
+                  Saldo Bank{' '}
+                  <strong
+                    className={`font-mono tabular-nums font-semibold ${
+                      recap.bankSaldo < 0 ? 'text-[#c81e1e]' : 'text-[#1f1718]'
+                    }`}
+                  >
+                    {formatRupiah(recap.bankSaldo)}
+                  </strong>
+                </span>
+                <span>
+                  Saldo Cash{' '}
+                  <strong
+                    className={`font-mono tabular-nums font-semibold ${
+                      recap.cashSaldo < 0 ? 'text-[#c81e1e]' : 'text-[#1f1718]'
+                    }`}
+                  >
+                    {formatRupiah(recap.cashSaldo)}
+                  </strong>
+                </span>
+              </>
+            )}
           </div>
         </div>
 
@@ -233,31 +280,31 @@ export function RecapPdfPanel({
             aria-live="polite"
             className={`text-[13.5px] ${
               hintType === 'error'
-                ? 'text-[#b91c1c] font-medium'
+                ? 'text-[#c81e1e] font-medium'
                 : hintType === 'success'
                   ? 'text-[#15803d] font-medium'
-                  : 'text-slate-500'
+                  : 'text-[#7a6c6d]'
             }`}
           >
             {hintText}
           </p>
         )}
 
-        <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="pt-4 border-t border-[#e7dfd8] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-0.5 min-w-0">
-            <h3 className="text-[13.5px] font-semibold text-slate-900">
+            <h3 className="text-[13.5px] font-semibold text-[#1f1718]">
               Cadangan &amp; Pulihkan Data
             </h3>
-            <p className="text-[13px] text-slate-500 leading-snug">
+            <p className="text-[13px] text-[#7a6c6d] leading-snug">
               Simpan salinan atau pulihkan seluruh catatan Kas Keluarga dan Kas Usaha Anda.
             </p>
           </div>
           <button
             type="button"
             onClick={onOpenBackup}
-            className="h-11 sm:h-10 px-4 w-full sm:w-auto rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium hover:bg-slate-100 hover:border-slate-400 inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#0f766e]/16"
+            className="h-11 sm:h-10 px-4 w-full sm:w-auto rounded-lg border border-[#d6cbc4] bg-white text-[#3a2f30] text-sm font-medium hover:bg-[#f4eee9] hover:border-[#b9aba2] inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/15"
           >
-            <Archive className="w-4 h-4 shrink-0 text-slate-600" aria-hidden="true" />
+            <Archive className="w-4 h-4 shrink-0 text-[#8f6c2f]" aria-hidden="true" />
             <span>Cadangan &amp; Pulihkan Data</span>
           </button>
         </div>

@@ -1,5 +1,7 @@
 export type SheetKey = 'kasKeluarga' | 'kasUsaha';
 
+export type WalletKey = 'bank' | 'cash';
+
 export type AllocationCategoryKey = 'donates' | 'invests' | 'wants' | 'needs';
 
 export interface AllocationRatios {
@@ -16,6 +18,7 @@ export interface TransactionRecord {
   tanggal: string; // YYYY-MM-DD
   keterangan: string;
   category: AllocationCategoryKey | null;
+  wallet: WalletKey | null;
   masuk: number;
   keluar: number;
   createdAtMs: number;
@@ -31,6 +34,7 @@ export interface TransactionInput {
   tanggal: string;
   keterangan: string;
   category: AllocationCategoryKey | null;
+  wallet: WalletKey | null;
   masuk: number;
   keluar: number;
 }
@@ -39,6 +43,8 @@ export interface SheetMetadata {
   key: SheetKey;
   label: string;
   saldoLabel: string;
+  saldoBankLabel?: string;
+  saldoCashLabel?: string;
   masukLabel: string;
   keluarLabel: string;
   placeholder: string;
@@ -80,11 +86,24 @@ export const VALID_CATEGORIES: readonly AllocationCategoryKey[] = [
   'needs',
 ];
 
+export const VALID_WALLETS: readonly WalletKey[] = ['bank', 'cash'];
+
+export const WALLET_OPTIONS: ReadonlyArray<{
+  key: WalletKey;
+  label: string;
+  shortLabel: string;
+}> = [
+  { key: 'bank', label: 'Saldo Bank Keluarga', shortLabel: 'Bank' },
+  { key: 'cash', label: 'Saldo Cash Keluarga', shortLabel: 'Cash' },
+];
+
 export const SHEET_META: Record<SheetKey, SheetMetadata> = {
   kasKeluarga: {
     key: 'kasKeluarga',
     label: 'Kas Keluarga',
-    saldoLabel: 'Saldo Keluarga',
+    saldoLabel: 'Total Saldo',
+    saldoBankLabel: 'Saldo Bank Keluarga',
+    saldoCashLabel: 'Saldo Cash Keluarga',
     masukLabel: 'Uang Keluarga Masuk',
     keluarLabel: 'Uang Keluarga Keluar',
     placeholder: 'Contoh: Belanja dapur atau bayar listrik rumah',
@@ -110,9 +129,9 @@ export const ALLOC_CATEGORIES: readonly AllocationCategoryMeta[] = [
     tag: '[Donates]',
     pctField: 'donatesPct',
     defaultPct: 10,
-    color: '#0f766e',
-    soft: '#f0fdfa',
-    ring: 'rgba(15, 118, 110, 0.18)',
+    color: '#6b1122',
+    soft: '#faf1f3',
+    ring: 'rgba(107, 17, 34, 0.18)',
   },
   {
     key: 'invests',
@@ -120,9 +139,9 @@ export const ALLOC_CATEGORIES: readonly AllocationCategoryMeta[] = [
     tag: '[Invests]',
     pctField: 'investsPct',
     defaultPct: 20,
-    color: '#2563eb',
+    color: '#1e40af',
     soft: '#eff6ff',
-    ring: 'rgba(37, 99, 235, 0.18)',
+    ring: 'rgba(30, 64, 175, 0.18)',
   },
   {
     key: 'wants',
@@ -130,9 +149,9 @@ export const ALLOC_CATEGORIES: readonly AllocationCategoryMeta[] = [
     tag: '[Wants]',
     pctField: 'wantsPct',
     defaultPct: 30,
-    color: '#d97706',
-    soft: '#fffbeb',
-    ring: 'rgba(217, 119, 6, 0.2)',
+    color: '#a16207',
+    soft: '#fbf6ec',
+    ring: 'rgba(161, 98, 7, 0.2)',
   },
   {
     key: 'needs',
@@ -140,9 +159,9 @@ export const ALLOC_CATEGORIES: readonly AllocationCategoryMeta[] = [
     tag: '[Needs]',
     pctField: 'needsPct',
     defaultPct: 40,
-    color: '#334155',
-    soft: '#f1f5f9',
-    ring: 'rgba(51, 65, 85, 0.18)',
+    color: '#44403c',
+    soft: '#f5f5f4',
+    ring: 'rgba(68, 64, 60, 0.18)',
   },
 ];
 
@@ -161,6 +180,7 @@ export interface BackupPayloadV1 {
     tanggal: string;
     keterangan: string;
     category: AllocationCategoryKey | null;
+    wallet: WalletKey | null;
     masuk: number;
     keluar: number;
   }>;

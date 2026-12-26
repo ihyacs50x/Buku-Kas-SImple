@@ -1,7 +1,12 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { SheetMetadata, TransactionWithBalance } from '../types/cashbook';
-import { formatDateDisplay, formatRupiah } from './format';
+import {
+  formatDateDisplay,
+  formatRupiah,
+  getRowWallet,
+  getWalletShortLabel,
+} from './format';
 
 export interface PdfRecapInput {
   meta: SheetMetadata;
@@ -14,10 +19,14 @@ export interface PdfRecapInput {
     selisih: number;
     saldoAkhir: number;
   };
+  walletSummary?: {
+    bankSaldo: number;
+    cashSaldo: number;
+  };
 }
 
 export function generateRecapPdf(input: PdfRecapInput): string {
-  const { meta, start, end, rows, totals } = input;
+  const { meta, start, end, rows, totals, walletSummary } = input;
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -27,22 +36,24 @@ export function generateRecapPdf(input: PdfRecapInput): string {
   const pageWidth = doc.internal.pageSize.getWidth();
   const marginX = 14;
 
-  // Accent bar & header
-  doc.setFillColor(15, 118, 110);
-  doc.rect(marginX, 12, pageWidth - marginX * 2, 1.2, 'F');
+  // Maroon accent bar with thin champagne gold rule
+  doc.setFillColor(88, 17, 30);
+  doc.rect(marginX, 11.5, pageWidth - marginX * 2, 1.5, 'F');
+  doc.setFillColor(201, 168, 106);
+  doc.rect(marginX, 13, pageWidth - marginX * 2, 0.6, 'F');
 
-  doc.setTextColor(15, 23, 42);
+  doc.setTextColor(31, 23, 24);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
-  doc.text(meta.pdfTitle, marginX, 21);
+  doc.text(meta.pdfTitle, marginX, 21.5);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.2);
-  doc.setTextColor(71, 85, 105);
+  doc.setTextColor(92, 79, 80);
   doc.text(
     `Periode: ${formatDateDisplay(start)} s.d. ${formatDateDisplay(end)}   |   ${rows.length} transaksi`,
     marginX,
-    27,
+    27.5,
   );
 
   const printedAt = new Intl.DateTimeFormat('id-ID', {
@@ -52,54 +63,85 @@ export function generateRecapPdf(input: PdfRecapInput): string {
     hour: '2-digit',
     minute: '2-digit',
   }).format(new Date());
-  doc.text(`Dicetak: ${printedAt}`, pageWidth - marginX, 27, {
+  doc.text(`Dicetak: ${printedAt}`, pageWidth - marginX, 27.5, {
     align: 'right',
   });
 
   // Summary table
-  autoTable(doc, {
-    startY: 32,
-    margin: { left: marginX, right: marginX },
-    head: [
-      ['Total Masuk', 'Total Keluar', 'Selisih Periode', `${meta.saldoLabel} Akhir`],
-    ],
-    body: [
-      [
+  const summaryHead = walletSummary
+    ? [
+        'Total Masuk',
+        'Total Keluar',
+        'Selisih Periode',
+        meta.saldoBankLabel || 'Saldo Bank Keluarga',
+        meta.saldoCashLabel || 'Saldo Cash Keluarga',
+      ]
+    : ['Total Masuk', 'Total Keluar', 'Selisih Periode', `${meta.saldoLabel} Akhir`];
+
+  const summaryBody = walletSummary
+    ? [
+        formatRupiah(totals.masuk),
+        formatRupiah(totals.keluar),
+        formatRupiah(totals.selisih),
+        formatRupiah(walletSummary.bankSaldo),
+        formatRupiah(walletSummary.cashSaldo),
+      ]
+    : [
         formatRupiah(totals.masuk),
         formatRupiah(totals.keluar),
         formatRupiah(totals.selisih),
         formatRupiah(totals.saldoAkhir),
-      ],
-    ],
+      ];
+
+  autoTable(doc, {
+    startY: 32,
+    margin: { left: marginX, right: marginX },
+    head: [summaryHead],
+    body: [summaryBody],
     theme: 'grid',
     styles: {
       font: 'helvetica',
-      fontSize: 9.5,
-      cellPadding: 3.4,
-      lineColor: [226, 232, 240],
+      fontSize: walletSummary ? 8.5 : 9.5,
+      cellPadding: walletSummary ? 2.8 : 3.4,
+      lineColor: [231, 223, 216],
       lineWidth: 0.25,
-      textColor: [15, 23, 42],
+      textColor: [31, 23, 24],
       halign: 'right',
     },
     headStyles: {
-      fillColor: [241, 245, 249],
-      textColor: [51, 65, 85],
+      fillColor: [244, 238, 233],
+      textColor: [92, 79, 80],
       fontStyle: 'bold',
       halign: 'right',
     },
-    columnStyles: {
-      0: { textColor: [21, 128, 61], fontStyle: 'bold' },
-      1: { textColor: [185, 28, 28], fontStyle: 'bold' },
-      2: { fontStyle: 'bold' },
-      3: { fontStyle: 'bold' },
-    },
+    columnStyles: walletSummary
+      ? {
+          0: { textColor: [21, 128, 61], fontStyle: 'bold' },
+          1: { textColor: [200, 30, 30], fontStyle: 'bold' },
+          2: { fontStyle: 'bold' },
+          3: { fontStyle: 'bold' },
+          4: { fontStyle: 'bold' },
+        }
+      : {
+          0: { textColor: [21, 128, 61], fontStyle: 'bold' },
+          1: { textColor: [200, 30, 30], fontStyle: 'bold' },
+          2: { fontStyle: 'bold' },
+          3: { fontStyle: 'bold' },
+        },
     didParseCell(data) {
       if (data.section === 'body' && data.column.index === 2) {
         if (totals.selisih > 0) data.cell.styles.textColor = [21, 128, 61];
-        if (totals.selisih < 0) data.cell.styles.textColor = [185, 28, 28];
+        if (totals.selisih < 0) data.cell.styles.textColor = [200, 30, 30];
       }
-      if (data.section === 'body' && data.column.index === 3 && totals.saldoAkhir < 0) {
-        data.cell.styles.textColor = [185, 28, 28];
+      if (data.section === 'body' && walletSummary) {
+        if (data.column.index === 3 && walletSummary.bankSaldo < 0) {
+          data.cell.styles.textColor = [200, 30, 30];
+        }
+        if (data.column.index === 4 && walletSummary.cashSaldo < 0) {
+          data.cell.styles.textColor = [200, 30, 30];
+        }
+      } else if (data.section === 'body' && data.column.index === 3 && totals.saldoAkhir < 0) {
+        data.cell.styles.textColor = [200, 30, 30];
       }
     },
   });
@@ -109,16 +151,23 @@ export function generateRecapPdf(input: PdfRecapInput): string {
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
-  doc.setTextColor(15, 23, 42);
+  doc.setTextColor(31, 23, 24);
   doc.text(`Daftar Transaksi ${meta.label}`, marginX, txStartY);
 
-  const bodyRows = rows.map((r) => [
-    formatDateDisplay(r.tanggal),
-    r.keterangan || '—',
-    r.masuk ? formatRupiah(r.masuk) : '—',
-    r.keluar ? formatRupiah(r.keluar) : '—',
-    formatRupiah(r.saldo),
-  ]);
+  const bodyRows = rows.map((r) => {
+    const wallet = getRowWallet(r);
+    const desc =
+      wallet && r.keterangan
+        ? `${r.keterangan} · ${getWalletShortLabel(wallet)}`
+        : r.keterangan || '—';
+    return [
+      formatDateDisplay(r.tanggal),
+      desc,
+      r.masuk ? formatRupiah(r.masuk) : '—',
+      r.keluar ? formatRupiah(r.keluar) : '—',
+      formatRupiah(r.saldo),
+    ];
+  });
 
   autoTable(doc, {
     startY: txStartY + 3,
@@ -141,20 +190,20 @@ export function generateRecapPdf(input: PdfRecapInput): string {
       font: 'helvetica',
       fontSize: 8.5,
       cellPadding: 2.8,
-      lineColor: [226, 232, 240],
+      lineColor: [231, 223, 216],
       lineWidth: 0.2,
-      textColor: [15, 23, 42],
+      textColor: [31, 23, 24],
       overflow: 'linebreak',
     },
     headStyles: {
-      fillColor: [241, 245, 249],
-      textColor: [51, 65, 85],
+      fillColor: [244, 238, 233],
+      textColor: [92, 79, 80],
       fontStyle: 'bold',
       halign: 'right',
     },
     footStyles: {
-      fillColor: [241, 245, 249],
-      textColor: [15, 23, 42],
+      fillColor: [244, 238, 233],
+      textColor: [31, 23, 24],
       fontStyle: 'bold',
       halign: 'right',
     },
@@ -173,18 +222,18 @@ export function generateRecapPdf(input: PdfRecapInput): string {
       if (data.section === 'body') {
         const row = rows[data.row.index];
         if (col === 2) {
-          data.cell.styles.textColor = row.masuk ? [21, 128, 61] : [148, 163, 184];
+          data.cell.styles.textColor = row.masuk ? [21, 128, 61] : [156, 142, 143];
         } else if (col === 3) {
-          data.cell.styles.textColor = row.keluar ? [185, 28, 28] : [148, 163, 184];
+          data.cell.styles.textColor = row.keluar ? [200, 30, 30] : [156, 142, 143];
         } else if (col === 4 && row.saldo < 0) {
-          data.cell.styles.textColor = [185, 28, 28];
+          data.cell.styles.textColor = [200, 30, 30];
         }
       }
       if (data.section === 'foot') {
         if (col === 2) data.cell.styles.textColor = [21, 128, 61];
-        if (col === 3) data.cell.styles.textColor = [185, 28, 28];
+        if (col === 3) data.cell.styles.textColor = [200, 30, 30];
         if (col === 4 && totals.saldoAkhir < 0) {
-          data.cell.styles.textColor = [185, 28, 28];
+          data.cell.styles.textColor = [200, 30, 30];
         }
       }
     },
@@ -194,7 +243,7 @@ export function generateRecapPdf(input: PdfRecapInput): string {
   const pageHeight = doc.internal.pageSize.getHeight();
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
-  doc.setTextColor(100, 116, 139);
+  doc.setTextColor(122, 108, 109);
   for (let p = 1; p <= totalPages; p += 1) {
     doc.setPage(p);
     doc.text(`Buku Kas Usaha & Keluarga · ${meta.label}`, marginX, pageHeight - 8);

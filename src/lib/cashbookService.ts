@@ -23,12 +23,14 @@ import {
   MAX_DISPLAY_NAME_LEN,
   MAX_PHOTO_URL_LEN,
   TransactionInput,
+  WalletKey,
 } from '../types/cashbook';
 import {
   applyCategoryPrefix,
   isAllocationCategory,
   isValidAllocationRatios,
   isValidCalendarDate,
+  isWalletKey,
   parseCategoryFromText,
 } from './format';
 import { db, handleFirestoreError, OperationType } from './firebase';
@@ -48,6 +50,7 @@ export function validateAndSanitizeTransaction(input: TransactionInput): {
   tanggal: string;
   keterangan: string;
   category: AllocationCategoryKey | null;
+  wallet: WalletKey | null;
   masuk: number;
   keluar: number;
 } {
@@ -64,9 +67,11 @@ export function validateAndSanitizeTransaction(input: TransactionInput): {
   }
 
   let category: AllocationCategoryKey | null = null;
+  let wallet: WalletKey | null = null;
   let rawKet = sanitizeString(input.keterangan, MAX_DESCRIPTION_LEN);
 
   if (sheet === 'kasKeluarga') {
+    wallet = isWalletKey(input.wallet) ? input.wallet : 'bank';
     const explicitCat =
       input.category && isAllocationCategory(input.category) ? input.category : null;
     const textCat = parseCategoryFromText(rawKet);
@@ -83,6 +88,7 @@ export function validateAndSanitizeTransaction(input: TransactionInput): {
     }
   } else {
     category = null;
+    wallet = null;
   }
 
   if (!rawKet) {
@@ -94,6 +100,7 @@ export function validateAndSanitizeTransaction(input: TransactionInput): {
     tanggal,
     keterangan: rawKet,
     category,
+    wallet,
     masuk,
     keluar,
   };
@@ -188,12 +195,55 @@ export async function createTransaction(
       tanggal: clean.tanggal,
       keterangan: clean.keterangan,
       category: clean.category,
+      wallet: clean.wallet,
       masuk: clean.masuk,
       keluar: clean.keluar,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
     return docRef.id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function createTransactionsBatch(
+  uid: string,
+  inputs: TransactionInput[],
+): Promise<string[]> {
+  if (inputs.length === 0) return [];
+  if (inputs.length === 1) {
+    const id = await createTransaction(uid, inputs[0]);
+    return [id];
+  }
+
+  const path = `users/${uid}/transactions`;
+  const txCol = collection(db, 'users', uid, 'transactions');
+
+  try {
+    const batch = writeBatch(db);
+    const ids: string[] = [];
+
+    for (const input of inputs) {
+      const clean = validateAndSanitizeTransaction(input);
+      const newRef = doc(txCol);
+      ids.push(newRef.id);
+      batch.set(newRef, {
+        ownerId: uid,
+        sheet: clean.sheet,
+        tanggal: clean.tanggal,
+        keterangan: clean.keterangan,
+        category: clean.category,
+        wallet: clean.wallet,
+        masuk: clean.masuk,
+        keluar: clean.keluar,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    await batch.commit();
+    return ids;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
   }
@@ -213,6 +263,7 @@ export async function updateTransaction(
       tanggal: clean.tanggal,
       keterangan: clean.keterangan,
       category: clean.category,
+      wallet: clean.wallet,
       masuk: clean.masuk,
       keluar: clean.keluar,
       updatedAt: serverTimestamp(),
@@ -274,6 +325,7 @@ export async function importBackupBatch(
           tanggal: clean.tanggal,
           keterangan: clean.keterangan,
           category: clean.category,
+          wallet: clean.wallet,
           masuk: clean.masuk,
           keluar: clean.keluar,
           createdAt: serverTimestamp(),

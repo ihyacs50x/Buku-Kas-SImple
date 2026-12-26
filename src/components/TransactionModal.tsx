@@ -9,11 +9,15 @@ import {
   TransactionInput,
   TransactionRecord,
   TransactionWithBalance,
+  WALLET_OPTIONS,
+  WalletKey,
 } from '../types/cashbook';
 import {
   applyCategoryPrefix,
   formatMoneyDigits,
   getRowCategory,
+  getRowWallet,
+  getWalletLabel,
   parseCategoryFromText,
   parseMoneyDigits,
   stripCategoryPrefix,
@@ -39,6 +43,7 @@ export function TransactionModal({
   const [keterangan, setKeterangan] = useState('');
   const [masukText, setMasukText] = useState('');
   const [keluarText, setKeluarText] = useState('');
+  const [wallet, setWallet] = useState<WalletKey>('bank');
   const [selectedCategory, setSelectedCategory] = useState<AllocationCategoryKey | null>(null);
   const [categoryError, setCategoryError] = useState(false);
   const [error, setError] = useState('');
@@ -52,6 +57,7 @@ export function TransactionModal({
     setKeterangan(transaction.keterangan);
     setMasukText(transaction.masuk > 0 ? formatMoneyDigits(String(transaction.masuk)) : '');
     setKeluarText(transaction.keluar > 0 ? formatMoneyDigits(String(transaction.keluar)) : '');
+    setWallet(getRowWallet(transaction) ?? 'bank');
     setSelectedCategory(getRowCategory(transaction));
     setCategoryError(false);
     setError('');
@@ -70,6 +76,7 @@ export function TransactionModal({
 
   const meta = SHEET_META[transaction.sheet];
   const isKeluarga = transaction.sheet === 'kasKeluarga';
+  const masukVal = parseMoneyDigits(masukText);
   const keluarVal = parseMoneyDigits(keluarText);
   const detectedCat = isKeluarga ? parseCategoryFromText(keterangan) || selectedCategory : null;
   const isRequiredPending = isKeluarga && keluarVal > 0 && !detectedCat;
@@ -130,6 +137,7 @@ export function TransactionModal({
         tanggal: cleanDate,
         keterangan: cleanKet,
         category: finalCategory,
+        wallet: isKeluarga ? wallet : null,
         masuk,
         keluar,
       });
@@ -143,7 +151,7 @@ export function TransactionModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#2b0b12]/40 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="editModalTitle"
@@ -151,16 +159,16 @@ export function TransactionModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-xl bg-white border border-slate-200 rounded-[10px] overflow-hidden max-h-[90vh] flex flex-col">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4 shrink-0">
-          <h2 id="editModalTitle" className="text-[15px] font-semibold text-slate-900">
+      <div className="w-full max-w-xl bg-white border border-[#e7dfd8] rounded-[10px] overflow-hidden max-h-[90vh] flex flex-col">
+        <div className="px-5 py-4 border-b border-[#e7dfd8] flex items-center justify-between gap-4 shrink-0">
+          <h2 id="editModalTitle" className="text-[15px] font-semibold text-[#1f1718]">
             Edit Catatan {meta.label}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup dialog edit"
-            className="w-8 h-8 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 inline-flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 rounded-md text-[#7a6c6d] hover:bg-[#f4eee9] hover:text-[#1f1718] inline-flex items-center justify-center cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -173,7 +181,7 @@ export function TransactionModal({
         >
           <div className="grid grid-cols-1 sm:grid-cols-[170px_minmax(0,1fr)] gap-3.5">
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="editTanggal" className="text-[13px] font-medium text-slate-600">
+              <label htmlFor="editTanggal" className="text-[13px] font-medium text-[#5c4f50]">
                 Tanggal
               </label>
               <input
@@ -182,12 +190,12 @@ export function TransactionModal({
                 value={tanggal}
                 onChange={(e) => setTanggal(e.target.value)}
                 required
-                className="w-full h-10 px-3 bg-white border border-slate-300 rounded-lg text-[13.5px] font-mono tabular-nums text-slate-900 outline-none focus:border-[#0f766e] focus:ring-3 focus:ring-[#0f766e]/16"
+                className="w-full h-10 px-3 bg-white border border-[#d6cbc4] rounded-lg text-[13.5px] font-mono tabular-nums text-[#1f1718] outline-none hover:border-[#b9aba2] focus:border-[#6b1122] focus:ring-3 focus:ring-[#6b1122]/15"
               />
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="editKeterangan" className="text-[13px] font-medium text-slate-600">
+              <label htmlFor="editKeterangan" className="text-[13px] font-medium text-[#5c4f50]">
                 Keterangan
               </label>
               <input
@@ -210,20 +218,20 @@ export function TransactionModal({
                   }
                 }}
                 required
-                className="w-full h-10 px-3 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 outline-none focus:border-[#0f766e] focus:ring-3 focus:ring-[#0f766e]/16"
+                className="w-full h-10 px-3 bg-white border border-[#d6cbc4] rounded-lg text-sm text-[#1f1718] outline-none hover:border-[#b9aba2] focus:border-[#6b1122] focus:ring-3 focus:ring-[#6b1122]/15"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="editMasuk" className="text-[13px] font-medium text-slate-600">
+              <label htmlFor="editMasuk" className="text-[13px] font-medium text-[#5c4f50]">
                 {meta.masukLabel}
               </label>
               <div className="relative flex items-center">
                 <span
                   aria-hidden="true"
-                  className="absolute left-3 font-mono text-[12.5px] font-medium text-slate-500 pointer-events-none"
+                  className="absolute left-3 font-mono text-[12.5px] font-medium text-[#7a6c6d] pointer-events-none"
                 >
                   Rp
                 </span>
@@ -234,19 +242,46 @@ export function TransactionModal({
                   value={masukText}
                   onChange={(e) => setMasukText(formatMoneyDigits(e.target.value))}
                   placeholder="0"
-                  className="w-full h-10 pl-9 pr-3 bg-white border border-slate-300 rounded-lg text-right font-mono tabular-nums text-sm text-slate-900 outline-none focus:border-[#0f766e] focus:ring-3 focus:ring-[#0f766e]/16"
+                  className="w-full h-10 pl-9 pr-3 bg-white border border-[#d6cbc4] rounded-lg text-right font-mono tabular-nums text-sm text-[#1f1718] outline-none hover:border-[#b9aba2] focus:border-[#6b1122] focus:ring-3 focus:ring-[#6b1122]/15"
                 />
               </div>
+              {isKeluarga && (
+                <div
+                  role="radiogroup"
+                  aria-label="Pilih tujuan saldo uang keluarga masuk"
+                  className="grid grid-cols-2 gap-1 p-1 bg-[#f2ebe5] border border-[#e7dfd8] rounded-lg mt-0.5"
+                >
+                  {WALLET_OPTIONS.map((opt) => {
+                    const selected = wallet === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => setWallet(opt.key)}
+                        className={`min-h-[34px] px-2 py-1 rounded-[6px] border text-[12px] leading-tight cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/25 ${
+                          selected
+                            ? 'bg-white text-[#58111e] border-[#dfd4cb] font-semibold shadow-xs'
+                            : 'bg-transparent text-[#5c4f50] border-transparent font-medium hover:text-[#1f1718]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="editKeluar" className="text-[13px] font-medium text-slate-600">
+              <label htmlFor="editKeluar" className="text-[13px] font-medium text-[#5c4f50]">
                 {meta.keluarLabel}
               </label>
               <div className="relative flex items-center">
                 <span
                   aria-hidden="true"
-                  className="absolute left-3 font-mono text-[12.5px] font-medium text-slate-500 pointer-events-none"
+                  className="absolute left-3 font-mono text-[12.5px] font-medium text-[#7a6c6d] pointer-events-none"
                 >
                   Rp
                 </span>
@@ -264,11 +299,45 @@ export function TransactionModal({
                     }
                   }}
                   placeholder="0"
-                  className="w-full h-10 pl-9 pr-3 bg-white border border-slate-300 rounded-lg text-right font-mono tabular-nums text-sm text-slate-900 outline-none focus:border-[#0f766e] focus:ring-3 focus:ring-[#0f766e]/16"
+                  className="w-full h-10 pl-9 pr-3 bg-white border border-[#d6cbc4] rounded-lg text-right font-mono tabular-nums text-sm text-[#1f1718] outline-none hover:border-[#b9aba2] focus:border-[#6b1122] focus:ring-3 focus:ring-[#6b1122]/15"
                 />
               </div>
+              {isKeluarga && (
+                <div
+                  role="radiogroup"
+                  aria-label="Pilih sumber saldo uang keluarga keluar"
+                  className="grid grid-cols-2 gap-1 p-1 bg-[#f2ebe5] border border-[#e7dfd8] rounded-lg mt-0.5"
+                >
+                  {WALLET_OPTIONS.map((opt) => {
+                    const selected = wallet === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => setWallet(opt.key)}
+                        className={`min-h-[34px] px-2 py-1 rounded-[6px] border text-[12px] leading-tight cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/25 ${
+                          selected
+                            ? 'bg-white text-[#58111e] border-[#dfd4cb] font-semibold shadow-xs'
+                            : 'bg-transparent text-[#5c4f50] border-transparent font-medium hover:text-[#1f1718]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
+
+          {isKeluarga && masukVal > 0 && keluarVal > 0 && (
+            <p className="text-[12.5px] text-[#7a6c6d] -mt-2 leading-snug">
+              Catatan gabungan ini menggunakan satu sumber saldo:{' '}
+              <span className="font-medium text-[#4a3e3f]">{getWalletLabel(wallet)}</span>.
+            </p>
+          )}
 
           {isKeluarga && (
             <AllocationSection
@@ -286,7 +355,7 @@ export function TransactionModal({
           )}
 
           {error && (
-            <p role="alert" className="text-[13px] font-medium text-[#b91c1c]">
+            <p role="alert" className="text-[13px] font-medium text-[#c81e1e]">
               {error}
             </p>
           )}
@@ -295,14 +364,14 @@ export function TransactionModal({
             <button
               type="button"
               onClick={onClose}
-              className="h-10 px-4 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm font-medium hover:bg-slate-100 cursor-pointer whitespace-nowrap shrink-0"
+              className="h-10 px-4 rounded-lg border border-[#d6cbc4] bg-white text-[#4a3e3f] text-sm font-medium hover:bg-[#f4eee9] cursor-pointer whitespace-nowrap shrink-0"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="h-10 px-4 rounded-lg bg-[#0f766e] text-white text-sm font-semibold hover:bg-[#115e59] disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0"
+              className="h-10 px-4 rounded-lg bg-[#6b1122] text-white text-sm font-semibold hover:bg-[#4f0c19] disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#c9a86a]/50"
             >
               {isSaving ? 'Menyimpan...' : 'Simpan Perubahan'}
             </button>

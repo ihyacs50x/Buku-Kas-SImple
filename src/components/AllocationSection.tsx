@@ -119,7 +119,7 @@ export function AllocationSection({
           segs.push({
             key: `${item.key}-actual`,
             width: w,
-            color: item.isOver ? '#b91c1c' : item.color,
+            color: item.isOver ? '#c81e1e' : item.color,
             preview: false,
           });
           used += w;
@@ -132,7 +132,7 @@ export function AllocationSection({
           segs.push({
             key: `${item.key}-preview`,
             width: w,
-            color: item.isOver ? '#b91c1c' : item.color,
+            color: item.isOver ? '#c81e1e' : item.color,
             preview: true,
           });
           used += w;
@@ -154,14 +154,14 @@ export function AllocationSection({
   }
 
   return (
-    <div className="pt-4 border-t border-slate-200 flex flex-col gap-3">
+    <div className="pt-4 border-t border-[#e7dfd8] flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <span className="text-[13px] font-semibold text-slate-600">
+        <span className="text-[13px] font-semibold text-[#5c4f50]">
           Jenis Pengeluaran
           {isRequiredPending && (
             <span
               className={`font-medium ml-1 ${
-                categoryError ? 'text-[#b91c1c] font-semibold' : 'text-slate-500'
+                categoryError ? 'text-[#c81e1e] font-semibold' : 'text-[#7a6c6d]'
               }`}
             >
               · wajib dipilih
@@ -171,7 +171,7 @@ export function AllocationSection({
 
         <div className="flex items-center gap-x-3 gap-y-1 flex-wrap">
           {!compact && (
-            <span className="text-xs text-slate-500 font-mono tabular-nums">
+            <span className="text-xs text-[#7a6c6d] font-mono tabular-nums">
               Acuan 100%: {formatRupiah(computed.totalMasuk)}
             </span>
           )}
@@ -179,7 +179,7 @@ export function AllocationSection({
             <button
               type="button"
               onClick={onOpenSettings}
-              className="text-xs font-medium text-[#0f766e] hover:text-[#115e59] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e]/30 rounded"
+              className="text-xs font-semibold text-[#6b1122] hover:text-[#4f0c19] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b1122]/30 rounded"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Atur Persentase</span>
@@ -213,12 +213,12 @@ export function AllocationSection({
                     }
                   : undefined
               }
-              className={`h-11 sm:h-[42px] px-2 sm:px-3 rounded-lg border text-[12.5px] sm:text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#0f766e]/20 ${
+              className={`h-11 sm:h-[42px] px-2 sm:px-3 rounded-lg border text-[12.5px] sm:text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/20 ${
                 active
-                  ? 'text-slate-900'
+                  ? 'text-[#1f1718]'
                   : categoryError
-                    ? 'border-red-400 bg-[#fef2f2] text-[#991b1b] hover:bg-[#fee2e2] hover:border-[#b91c1c]'
-                    : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100 hover:border-slate-400 hover:text-slate-900'
+                    ? 'border-red-400 bg-[#fef2f2] text-[#991b1b] hover:bg-[#fee2e2] hover:border-[#c81e1e]'
+                    : 'border-[#d6cbc4] bg-white text-[#5c4f50] hover:bg-[#f4eee9] hover:border-[#b9aba2] hover:text-[#1f1718]'
               }`}
             >
               <span
@@ -236,7 +236,7 @@ export function AllocationSection({
       </div>
 
       {categoryError && (
-        <p role="alert" className="text-[13px] font-medium text-[#b91c1c] leading-snug">
+        <p role="alert" className="text-[13px] font-medium text-[#c81e1e] leading-snug">
           {CATEGORY_ERROR_TEXT}
         </p>
       )}
@@ -244,10 +244,10 @@ export function AllocationSection({
       {!compact && (
         <div
           aria-live="polite"
-          className="border border-slate-200 rounded-lg bg-[#f1f5f9] p-3.5 sm:p-4 flex flex-col gap-3.5"
+          className="border border-[#e7dfd8] rounded-lg bg-[#f4eee9] p-3.5 sm:p-4 flex flex-col gap-3.5"
         >
           {computed.totalMasuk <= 0 ? (
-            <p className="text-[13px] text-slate-500 leading-relaxed">
+            <p className="text-[13px] text-[#7a6c6d] leading-relaxed">
               Catat Uang Keluarga Masuk terlebih dahulu untuk menghitung jatah persentase{' '}
               <span className="font-mono tabular-nums">
                 {allocation.donatesPct}/{allocation.investsPct}/{allocation.wantsPct}/
@@ -258,16 +258,16 @@ export function AllocationSection({
           ) : (
             <>
               <div className="flex flex-col gap-1.5">
-                <div className="flex items-baseline justify-between gap-2 flex-wrap text-xs text-slate-600">
+                <div className="flex items-baseline justify-between gap-2 flex-wrap text-xs text-[#5c4f50]">
                   <span>Pengeluaran berkategori dari total masuk</span>
-                  <strong className="font-mono tabular-nums font-semibold text-slate-900">
+                  <strong className="font-mono tabular-nums font-semibold text-[#1f1718]">
                     {formatRupiah(totalWithPreview)} / {formatRupiah(computed.totalMasuk)} (
                     {formatPct(totalPct)})
                   </strong>
                 </div>
                 <div
                   aria-hidden="true"
-                  className="w-full h-2.5 rounded bg-slate-200 overflow-hidden flex"
+                  className="w-full h-2.5 rounded bg-[#e7dfd8] overflow-hidden flex"
                 >
                   {stackSegments.map((seg) => (
                     <div
@@ -282,13 +282,13 @@ export function AllocationSection({
                   ))}
                 </div>
                 {noteParts.length > 0 && (
-                  <div className="text-xs text-slate-500 tabular-nums">
+                  <div className="text-xs text-[#7a6c6d] tabular-nums">
                     {noteParts.join(' · ')}
                   </div>
                 )}
               </div>
 
-              <div className="flex flex-col gap-2.5 pt-3 border-t border-slate-200">
+              <div className="flex flex-col gap-2.5 pt-3 border-t border-[#e7dfd8]">
                 {computed.items.map((item) => {
                   const fillWidth =
                     item.quota > 0
@@ -316,23 +316,23 @@ export function AllocationSection({
                           ? ''
                           : item.isOver
                             ? 'bg-white border-[#fecaca]'
-                            : 'bg-white border-slate-200'
+                            : 'bg-white border-[#e7dfd8]'
                       }`}
                     >
                       <div className="flex items-baseline justify-between gap-2 flex-wrap">
-                        <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-900">
+                        <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#1f1718]">
                           <span
                             aria-hidden="true"
                             className="w-2 h-2 rounded-full shrink-0"
                             style={{ backgroundColor: item.color }}
                           />
                           {item.label}{' '}
-                          <span className="font-mono tabular-nums text-xs font-medium text-slate-500">
+                          <span className="font-mono tabular-nums text-xs font-medium text-[#7a6c6d]">
                             ({item.pct}%)
                           </span>
                         </span>
-                        <span className="font-mono tabular-nums text-xs text-slate-600">
-                          <strong className="font-semibold text-slate-900">
+                        <span className="font-mono tabular-nums text-xs text-[#5c4f50]">
+                          <strong className="font-semibold text-[#1f1718]">
                             {formatRupiah(item.projected)}
                           </strong>{' '}
                           / {formatRupiah(item.quota)}
@@ -348,12 +348,12 @@ export function AllocationSection({
                           100,
                           Math.round(fillWidth + previewWidth),
                         )}
-                        className="w-full h-2 rounded bg-slate-200 overflow-hidden flex"
+                        className="w-full h-2 rounded bg-[#e7dfd8] overflow-hidden flex"
                       >
                         <div
                           style={{
                             width: `${fillWidth.toFixed(2)}%`,
-                            backgroundColor: item.isOver ? '#b91c1c' : item.color,
+                            backgroundColor: item.isOver ? '#c81e1e' : item.color,
                           }}
                           className="h-full"
                         />
@@ -361,7 +361,7 @@ export function AllocationSection({
                           <div
                             style={{
                               width: `${previewWidth.toFixed(2)}%`,
-                              backgroundColor: item.isOver ? '#b91c1c' : item.color,
+                              backgroundColor: item.isOver ? '#c81e1e' : item.color,
                               opacity: item.isOver ? 0.55 : 0.42,
                             }}
                             className="h-full"
@@ -369,15 +369,15 @@ export function AllocationSection({
                         )}
                       </div>
 
-                      <div className="flex items-baseline justify-between gap-2 flex-wrap text-xs text-slate-500 tabular-nums">
+                      <div className="flex items-baseline justify-between gap-2 flex-wrap text-xs text-[#7a6c6d] tabular-nums">
                         <span>
                           {formatPct(item.projectedPctOfMasuk)} dari target {item.pct}%
                         </span>
                         <span
                           className={
                             item.isOver
-                              ? 'text-[#b91c1c] font-semibold'
-                              : 'text-slate-600 font-medium'
+                              ? 'text-[#c81e1e] font-semibold'
+                              : 'text-[#5c4f50] font-medium'
                           }
                         >
                           {item.isOver

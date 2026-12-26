@@ -7,6 +7,7 @@ import {
   MAX_DESCRIPTION_LEN,
   SheetKey,
   TransactionRecord,
+  WalletKey,
 } from '../types/cashbook';
 import {
   applyCategoryPrefix,
@@ -14,6 +15,7 @@ import {
   isAllocationCategory,
   isValidAllocationRatios,
   isValidCalendarDate,
+  isWalletKey,
   parseCategoryFromText,
 } from './format';
 
@@ -48,6 +50,8 @@ export function buildBackupPayload(
       tanggal: tx.tanggal,
       keterangan: tx.keterangan,
       category: tx.sheet === 'kasUsaha' ? null : tx.category,
+      wallet:
+        tx.sheet === 'kasUsaha' ? null : isWalletKey(tx.wallet) ? tx.wallet : 'bank',
       masuk: tx.masuk,
       keluar: tx.keluar,
     })),
@@ -166,7 +170,9 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
     }
 
     let category: AllocationCategoryKey | null = null;
+    let wallet: WalletKey | null = null;
     if (sheet === 'kasKeluarga') {
+      wallet = row.wallet === 'cash' ? 'cash' : 'bank';
       const explicitCat = isAllocationCategory(row.category) ? row.category : null;
       const textCat = parseCategoryFromText(keterangan);
       category = explicitCat || textCat || null;
@@ -189,6 +195,7 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
       tanggal,
       keterangan,
       category,
+      wallet,
       masuk: masukNum,
       keluar: keluarNum,
     });

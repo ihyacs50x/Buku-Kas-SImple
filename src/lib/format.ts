@@ -7,6 +7,8 @@ import {
   TransactionRecord,
   TransactionWithBalance,
   VALID_CATEGORIES,
+  VALID_WALLETS,
+  WalletKey,
 } from '../types/cashbook';
 
 const idrFormatter = new Intl.NumberFormat('id-ID', {
@@ -162,4 +164,49 @@ export function getRowCategory(row: TransactionRecord): AllocationCategoryKey | 
   if (row.sheet !== 'kasKeluarga') return null;
   if (row.category && isAllocationCategory(row.category)) return row.category;
   return parseCategoryFromText(row.keterangan);
+}
+
+export function isWalletKey(value: unknown): value is WalletKey {
+  return typeof value === 'string' && (VALID_WALLETS as readonly string[]).includes(value);
+}
+
+export function getRowWallet(
+  row: Pick<TransactionRecord, 'sheet' | 'wallet'>,
+): WalletKey | null {
+  if (row.sheet !== 'kasKeluarga') return null;
+  return isWalletKey(row.wallet) ? row.wallet : 'bank';
+}
+
+export function getWalletLabel(wallet: WalletKey): string {
+  return wallet === 'cash' ? 'Saldo Cash Keluarga' : 'Saldo Bank Keluarga';
+}
+
+export function getWalletShortLabel(wallet: WalletKey): string {
+  return wallet === 'cash' ? 'Cash' : 'Bank';
+}
+
+export function computeWalletBalances(rows: TransactionRecord[]): {
+  bankSaldo: number;
+  bankCount: number;
+  cashSaldo: number;
+  cashCount: number;
+} {
+  let bankSaldo = 0;
+  let bankCount = 0;
+  let cashSaldo = 0;
+  let cashCount = 0;
+
+  for (const row of rows) {
+    if (row.sheet !== 'kasKeluarga') continue;
+    const delta = row.masuk - row.keluar;
+    if (getRowWallet(row) === 'cash') {
+      cashSaldo += delta;
+      cashCount += 1;
+    } else {
+      bankSaldo += delta;
+      bankCount += 1;
+    }
+  }
+
+  return { bankSaldo, bankCount, cashSaldo, cashCount };
 }

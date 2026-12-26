@@ -108,6 +108,11 @@
           "enum": ["donates", "invests", "wants", "needs", null],
           "description": "Kategori pengeluaran Kas Keluarga (wajib jika kasKeluarga & keluar > 0; null untuk kasUsaha)."
         },
+        "wallet": {
+          "type": "string",
+          "enum": ["bank", "cash", null],
+          "description": "Sumber/tujuan dompet Kas Keluarga ('bank' atau 'cash'; null untuk kasUsaha)."
+        },
         "masuk": {
           "type": "number",
           "description": "Nominal uang masuk (>= 0)."
@@ -133,6 +138,7 @@
         "tanggal",
         "keterangan",
         "category",
+        "wallet",
         "masuk",
         "keluar",
         "createdAt",

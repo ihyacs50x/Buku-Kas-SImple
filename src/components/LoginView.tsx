@@ -8,17 +8,17 @@ interface LoginViewProps {
 
 export function LoginView({ onSignIn, isSigningIn, errorMessage }: LoginViewProps) {
   return (
-    <div className="min-h-screen bg-[#f8fafc] flex flex-col overflow-x-clip">
-      <header className="bg-white border-b border-slate-200">
+    <div className="min-h-screen bg-[#faf7f5] flex flex-col overflow-x-clip">
+      <header className="bg-[#58111e] border-b-2 border-[#c9a86a] shadow-xs">
         <div className="max-w-[1040px] mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-3 sm:gap-8">
-          <span className="text-[15.5px] sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap min-w-0 truncate">
+          <span className="text-[15.5px] sm:text-lg font-bold tracking-tight text-white whitespace-nowrap min-w-0 truncate">
             Buku Kas Usaha &amp; Keluarga
           </span>
           <button
             type="button"
             onClick={onSignIn}
             disabled={isSigningIn}
-            className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-lg bg-[#0f766e] text-white text-[13px] sm:text-sm font-semibold hover:bg-[#115e59] disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#0f766e]/20"
+            className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-lg bg-[#faf7f5] text-[#58111e] text-[13px] sm:text-sm font-semibold hover:bg-[#f2e6d0] disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#c9a86a]/60"
           >
             {isSigningIn ? (
               'Membuka...'
@@ -34,18 +34,18 @@ export function LoginView({ onSignIn, isSigningIn, errorMessage }: LoginViewProp
 
       <main className="flex-1 flex items-center justify-center px-4 sm:px-6 py-6 sm:py-12">
         <div className="w-full max-w-[1040px] grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-stretch">
-          <section className="lg:col-span-7 bg-white border border-slate-200 rounded-[10px] p-5 sm:p-8 lg:p-10 flex flex-col justify-between gap-6 sm:gap-8">
+          <section className="lg:col-span-7 bg-white border border-[#e7dfd8] rounded-[10px] p-5 sm:p-8 lg:p-10 flex flex-col justify-between gap-6 sm:gap-8">
             <div className="space-y-3 sm:space-y-4">
-              <p className="text-xs font-medium text-[#0f766e] tracking-tight">
+              <p className="text-xs font-semibold text-[#8f6c2f] tracking-tight">
                 Catatan Keuangan Pribadi &amp; Usaha
               </p>
               <h1
-                className="text-[26px] sm:text-4xl font-bold tracking-tight text-slate-900 leading-[1.2]"
+                className="text-[26px] sm:text-4xl font-bold tracking-tight text-[#1f1718] leading-[1.2]"
                 style={{ textWrap: 'balance' }}
               >
                 Kelola Kas Keluarga dan Kas Usaha dari satu tempat
               </h1>
-              <p className="text-sm sm:text-[15px] text-slate-600 leading-relaxed max-w-xl">
+              <p className="text-sm sm:text-[15px] text-[#5c4f50] leading-relaxed max-w-xl">
                 Masuk dengan akun Google Anda untuk menyimpan transaksi secara pribadi di cloud,
                 mengatur target alokasi 10/20/30/40, mengedit atau menghapus catatan kapan saja,
                 serta mengunduh rekap PDF dan cadangan data.
@@ -57,7 +57,7 @@ export function LoginView({ onSignIn, isSigningIn, errorMessage }: LoginViewProp
                 type="button"
                 onClick={onSignIn}
                 disabled={isSigningIn}
-                className="h-11 px-6 rounded-lg bg-[#0f766e] text-white text-sm font-semibold hover:bg-[#115e59] disabled:opacity-60 transition-colors cursor-pointer inline-flex items-center justify-center gap-3 w-full sm:w-auto whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#0f766e]/20"
+                className="h-11 px-6 rounded-lg bg-[#6b1122] text-white text-sm font-semibold hover:bg-[#4f0c19] disabled:opacity-60 transition-colors cursor-pointer inline-flex items-center justify-center gap-3 w-full sm:w-auto whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#c9a86a]/50"
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                   <path
@@ -83,66 +83,66 @@ export function LoginView({ onSignIn, isSigningIn, errorMessage }: LoginViewProp
               {errorMessage && (
                 <p
                   role="alert"
-                  className="text-sm text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-lg px-3.5 py-2.5"
+                  className="text-sm text-[#c81e1e] bg-[#fef2f2] border border-[#fecaca] rounded-lg px-3.5 py-2.5"
                 >
                   {errorMessage}
                 </p>
               )}
 
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[#7a6c6d]">
                 Tidak perlu menyiapkan Google Sheet atau kata sandi baru. Data setiap akun terpisah sepenuhnya.
               </p>
             </div>
           </section>
 
-          <section className="lg:col-span-5 bg-white border border-slate-200 rounded-[10px] p-5 sm:p-8 flex flex-col justify-between gap-6">
+          <section className="lg:col-span-5 bg-white border border-[#e7dfd8] rounded-[10px] p-5 sm:p-8 flex flex-col justify-between gap-6">
             <div className="space-y-6">
               <div className="flex items-start gap-3.5">
-                <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-lg bg-[#f6efe2] text-[#7a5b24] flex items-center justify-center shrink-0">
                   <ShieldCheck className="w-4.5 h-4.5" aria-hidden="true" />
                 </div>
                 <div className="space-y-1">
-                  <h2 className="text-sm font-semibold text-slate-900">
+                  <h2 className="text-sm font-semibold text-[#1f1718]">
                     Ruang data pribadi di cloud
                   </h2>
-                  <p className="text-sm text-slate-600 leading-relaxed">
+                  <p className="text-sm text-[#5c4f50] leading-relaxed">
                     Seluruh catatan hanya dapat dibaca dan diubah oleh akun Google Anda sendiri.
                   </p>
                 </div>
               </div>
 
               <div className="flex items-start gap-3.5">
-                <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-lg bg-[#f6efe2] text-[#7a5b24] flex items-center justify-center shrink-0">
                   <ArrowDownUp className="w-4.5 h-4.5" aria-hidden="true" />
                 </div>
                 <div className="space-y-1">
-                  <h2 className="text-sm font-semibold text-slate-900">
+                  <h2 className="text-sm font-semibold text-[#1f1718]">
                     Alokasi 10/20/30/40 fleksibel
                   </h2>
-                  <p className="text-sm text-slate-600 leading-relaxed">
+                  <p className="text-sm text-[#5c4f50] leading-relaxed">
                     Pantau pengeluaran Donates, Invests, Wants, dan Needs serta ubah persentasenya sesuai kebutuhan keluarga.
                   </p>
                 </div>
               </div>
 
               <div className="flex items-start gap-3.5">
-                <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-lg bg-[#f6efe2] text-[#7a5b24] flex items-center justify-center shrink-0">
                   <FileSpreadsheet className="w-4.5 h-4.5" aria-hidden="true" />
                 </div>
                 <div className="space-y-1">
-                  <h2 className="text-sm font-semibold text-slate-900">
+                  <h2 className="text-sm font-semibold text-[#1f1718]">
                     Rekap PDF &amp; cadangan data
                   </h2>
-                  <p className="text-sm text-slate-600 leading-relaxed">
+                  <p className="text-sm text-[#5c4f50] leading-relaxed">
                     Cetak laporan rentang tanggal rapi ke A4 dan simpan atau pulihkan salinan data kapan saja.
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="pt-5 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+            <div className="pt-5 border-t border-[#e7dfd8] flex items-center justify-between text-xs text-[#7a6c6d]">
               <span>2 Buku Kas Terpisah</span>
-              <span aria-hidden="true">·</span>
+              <span aria-hidden="true" className="text-[#c9a86a]">·</span>
               <span className="font-mono tabular-nums">Saldo Otomatis</span>
             </div>
           </section>

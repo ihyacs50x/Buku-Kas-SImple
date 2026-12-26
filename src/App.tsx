@@ -35,7 +35,7 @@ import {
   testConnection,
 } from './lib/firebase';
 import {
-  createTransaction,
+  createTransactionsBatch,
   deleteTransaction,
   ensureUserProfile,
   importBackupBatch,
@@ -43,9 +43,11 @@ import {
   updateTransaction,
 } from './lib/cashbookService';
 import {
+  computeWalletBalances,
   formatRupiah,
   isAllocationCategory,
   isValidAllocationRatios,
+  isWalletKey,
   sortAndComputeBalances,
 } from './lib/format';
 import { LoginView } from './components/LoginView';
@@ -164,6 +166,12 @@ export default function App() {
             category:
               sheet === 'kasKeluarga' && isAllocationCategory(d.category)
                 ? d.category
+                : null,
+            wallet:
+              sheet === 'kasKeluarga'
+                ? isWalletKey(d.wallet)
+                  ? d.wallet
+                  : 'bank'
                 : null,
             masuk: Number(d.masuk) || 0,
             keluar: Number(d.keluar) || 0,
@@ -285,15 +293,26 @@ export default function App() {
     [activeSheet, kasKeluargaRaw, kasUsahaRaw],
   );
 
+  const walletBalances = useMemo(
+    () => computeWalletBalances(kasKeluargaRaw),
+    [kasKeluargaRaw],
+  );
+
   const meta = SHEET_META[activeSheet];
   const currentSaldo = activeRows.length > 0 ? activeRows[activeRows.length - 1].saldo : 0;
 
-  const handleSaveTransaction = async (input: TransactionInput) => {
+  const handleSaveTransactions = async (inputs: TransactionInput[]) => {
     if (!uid) throw new Error('Sesi login tidak ditemukan.');
     if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
+    if (inputs.length === 0) return;
     try {
-      await createTransaction(uid, input);
-      showToast(`Catatan berhasil disimpan ke ${SHEET_META[input.sheet].label}.`);
+      await createTransactionsBatch(uid, inputs);
+      const targetLabel = SHEET_META[inputs[0].sheet].label;
+      showToast(
+        inputs.length > 1
+          ? `2 catatan berhasil disimpan ke ${targetLabel}.`
+          : `Catatan berhasil disimpan ke ${targetLabel}.`,
+      );
     } catch (err) {
       throw new Error(getFriendlyFirestoreMessage(err));
     }
@@ -350,8 +369,8 @@ export default function App() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center px-6">
-        <div className="text-sm text-slate-500">Memuat aplikasi...</div>
+      <div className="min-h-screen bg-[#faf7f5] flex items-center justify-center px-6">
+        <div className="text-sm text-[#7a6c6d]">Memuat aplikasi...</div>
       </div>
     );
   }
@@ -369,17 +388,17 @@ export default function App() {
   const displayName = user.displayName || user.email || 'Pengguna';
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f8fafc] overflow-x-clip">
-      {/* Clean 3-zone top bar */}
-      <header className="bg-white border-b border-slate-200">
+    <div className="min-h-screen flex flex-col bg-[#faf7f5] overflow-x-clip">
+      {/* Maroon luxury top bar with subtle champagne gold hairline */}
+      <header className="bg-[#58111e] border-b-2 border-[#c9a86a] shadow-xs">
         <div className="max-w-[1040px] mx-auto px-4 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-2.5 sm:gap-8">
-          <h1 className="text-[15.5px] sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap min-w-0 truncate">
+          <h1 className="text-[15.5px] sm:text-lg font-bold tracking-tight text-white whitespace-nowrap min-w-0 truncate">
             Buku Kas Usaha &amp; Keluarga
           </h1>
 
           <div className="flex items-center gap-3 sm:gap-5 shrink-0 min-w-0">
             <span
-              className="hidden md:inline text-sm text-slate-600 truncate max-w-[240px]"
+              className="hidden md:inline text-sm text-[#f3e9df] truncate max-w-[240px]"
               title={displayName}
             >
               {displayName}
@@ -387,7 +406,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleSignOut}
-              className="h-9 px-3 sm:px-3.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-[13px] font-medium hover:bg-slate-100 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+              className="h-9 px-3 sm:px-3.5 rounded-lg border border-white/30 bg-white/10 text-white text-[13px] font-medium hover:bg-white/20 hover:border-[#c9a86a] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#c9a86a]/50"
             >
               <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Keluar</span>
@@ -410,7 +429,7 @@ export default function App() {
         <nav
           role="tablist"
           aria-label="Pilih Buku Kas"
-          className="grid grid-cols-2 gap-1.5 p-1.5 bg-[#f1f5f9] border border-slate-200 rounded-[10px]"
+          className="grid grid-cols-2 gap-1.5 p-1.5 bg-[#f2ebe5] border border-[#e7dfd8] rounded-[10px]"
         >
           {(['kasKeluarga', 'kasUsaha'] as const).map((key, idx, arr) => {
             const selected = activeSheet === key;
@@ -435,10 +454,10 @@ export default function App() {
                     tabRefs.current[nextKey]?.focus();
                   }
                 }}
-                className={`h-11 sm:h-[42px] px-4 rounded-[7px] border text-[13.5px] sm:text-sm font-semibold whitespace-nowrap inline-flex items-center justify-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#0f766e]/20 ${
+                className={`h-11 sm:h-[42px] px-4 rounded-[7px] border text-[13.5px] sm:text-sm font-semibold whitespace-nowrap inline-flex items-center justify-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/25 ${
                   selected
-                    ? 'bg-white text-slate-900 border-slate-200 shadow-xs'
-                    : 'bg-transparent text-slate-600 border-transparent hover:text-slate-900'
+                    ? 'bg-white text-[#58111e] border-[#dfd4cb] shadow-xs'
+                    : 'bg-transparent text-[#5c4f50] border-transparent hover:text-[#1f1718]'
                 }`}
               >
                 {SHEET_META[key].label}
@@ -454,39 +473,96 @@ export default function App() {
           className="flex flex-col gap-5"
         >
         {/* Active Balance Panel */}
-        <section
-          aria-label="Ringkasan Saldo"
-          className="bg-white border border-slate-200 rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5.5 flex items-end justify-between gap-4 flex-wrap"
-        >
-          <div className="flex flex-col gap-1.5 min-w-0">
-            <span className="text-[13px] font-medium text-slate-500">
-              {meta.saldoLabel}
-            </span>
-            {isLoadingData || (!profileReady && !syncError) ? (
-              <div className="skeleton-bar h-9 w-52 max-w-full rounded-md" />
-            ) : (
-              <div
-                aria-live="polite"
-                className={`font-mono tabular-nums text-[clamp(26px,3.2vw,34px)] font-semibold tracking-tight leading-tight break-words ${
-                  currentSaldo < 0 ? 'text-[#b91c1c]' : 'text-slate-900'
-                }`}
-              >
-                {formatRupiah(currentSaldo)}
+        {activeSheet === 'kasKeluarga' ? (
+          <section
+            aria-label="Ringkasan Saldo Keluarga"
+            className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4"
+          >
+            <div className="bg-white border border-[#e7dfd8] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5.5 flex items-end justify-between gap-4 flex-wrap">
+              <div className="flex flex-col gap-1.5 min-w-0">
+                <span className="text-[13px] font-medium text-[#7a6c6d]">
+                  Saldo Bank Keluarga
+                </span>
+                {isLoadingData || (!profileReady && !syncError) ? (
+                  <div className="skeleton-bar h-9 w-44 max-w-full rounded-md" />
+                ) : (
+                  <div
+                    aria-live="polite"
+                    className={`font-mono tabular-nums text-[clamp(24px,3vw,32px)] font-semibold tracking-tight leading-tight break-words ${
+                      walletBalances.bankSaldo < 0 ? 'text-[#c81e1e]' : 'text-[#1f1718]'
+                    }`}
+                  >
+                    {formatRupiah(walletBalances.bankSaldo)}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-          <span className="text-[13px] text-slate-500 whitespace-nowrap tabular-nums">
-            {isLoadingData || (!profileReady && !syncError)
-              ? 'Memuat...'
-              : `${activeRows.length} transaksi`}
-          </span>
-        </section>
+              <span className="text-[13px] text-[#7a6c6d] whitespace-nowrap tabular-nums">
+                {isLoadingData || (!profileReady && !syncError)
+                  ? 'Memuat...'
+                  : `${walletBalances.bankCount} transaksi`}
+              </span>
+            </div>
+
+            <div className="bg-white border border-[#e7dfd8] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5.5 flex items-end justify-between gap-4 flex-wrap">
+              <div className="flex flex-col gap-1.5 min-w-0">
+                <span className="text-[13px] font-medium text-[#7a6c6d]">
+                  Saldo Cash Keluarga
+                </span>
+                {isLoadingData || (!profileReady && !syncError) ? (
+                  <div className="skeleton-bar h-9 w-44 max-w-full rounded-md" />
+                ) : (
+                  <div
+                    aria-live="polite"
+                    className={`font-mono tabular-nums text-[clamp(24px,3vw,32px)] font-semibold tracking-tight leading-tight break-words ${
+                      walletBalances.cashSaldo < 0 ? 'text-[#c81e1e]' : 'text-[#1f1718]'
+                    }`}
+                  >
+                    {formatRupiah(walletBalances.cashSaldo)}
+                  </div>
+                )}
+              </div>
+              <span className="text-[13px] text-[#7a6c6d] whitespace-nowrap tabular-nums">
+                {isLoadingData || (!profileReady && !syncError)
+                  ? 'Memuat...'
+                  : `${walletBalances.cashCount} transaksi`}
+              </span>
+            </div>
+          </section>
+        ) : (
+          <section
+            aria-label="Ringkasan Saldo"
+            className="bg-white border border-[#e7dfd8] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5.5 flex items-end justify-between gap-4 flex-wrap"
+          >
+            <div className="flex flex-col gap-1.5 min-w-0">
+              <span className="text-[13px] font-medium text-[#7a6c6d]">
+                {meta.saldoLabel}
+              </span>
+              {isLoadingData || (!profileReady && !syncError) ? (
+                <div className="skeleton-bar h-9 w-52 max-w-full rounded-md" />
+              ) : (
+                <div
+                  aria-live="polite"
+                  className={`font-mono tabular-nums text-[clamp(26px,3.2vw,34px)] font-semibold tracking-tight leading-tight break-words ${
+                    currentSaldo < 0 ? 'text-[#c81e1e]' : 'text-[#1f1718]'
+                  }`}
+                >
+                  {formatRupiah(currentSaldo)}
+                </div>
+              )}
+            </div>
+            <span className="text-[13px] text-[#7a6c6d] whitespace-nowrap tabular-nums">
+              {isLoadingData || (!profileReady && !syncError)
+                ? 'Memuat...'
+                : `${activeRows.length} transaksi`}
+            </span>
+          </section>
+        )}
 
         <EntryForm
           activeSheet={activeSheet}
           keluarRows={kasKeluargaRaw}
           allocation={allocation}
-          onSaveTransaction={handleSaveTransaction}
+          onSaveTransactions={handleSaveTransactions}
           onOpenAllocationModal={() => setShowAllocationModal(true)}
         />
 
@@ -543,8 +619,8 @@ export default function App() {
           aria-live="polite"
           className={`fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:max-w-sm z-50 px-4 py-2.5 rounded-lg border text-sm font-medium shadow-sm ${
             toast.type === 'error'
-              ? 'bg-[#fef2f2] border-[#fecaca] text-[#991b1b]'
-              : 'bg-slate-900 border-slate-800 text-white'
+              ? 'bg-[#fef2f2] border-[#fecaca] text-[#c81e1e]'
+              : 'bg-[#58111e] border-[#430c16] text-white'
           }`}
         >
           {toast.text}

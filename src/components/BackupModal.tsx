@@ -118,7 +118,7 @@ export function BackupModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#2b0b12]/40 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="backupModalTitle"
@@ -126,16 +126,16 @@ export function BackupModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-lg bg-white border border-slate-200 rounded-[10px] overflow-hidden max-h-[90vh] flex flex-col">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4 shrink-0">
-          <h2 id="backupModalTitle" className="text-[15px] font-semibold text-slate-900">
+      <div className="w-full max-w-lg bg-white border border-[#e7dfd8] rounded-[10px] overflow-hidden max-h-[90vh] flex flex-col">
+        <div className="px-5 py-4 border-b border-[#e7dfd8] flex items-center justify-between gap-4 shrink-0">
+          <h2 id="backupModalTitle" className="text-[15px] font-semibold text-[#1f1718]">
             Cadangan &amp; Pulihkan Data
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup dialog cadangan"
-            className="w-8 h-8 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 inline-flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 rounded-md text-[#7a6c6d] hover:bg-[#f4eee9] hover:text-[#1f1718] inline-flex items-center justify-center cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -144,8 +144,8 @@ export function BackupModal({
         <div className="p-5 flex flex-col gap-5 overflow-y-auto">
           {/* Export section */}
           <div className="flex flex-col gap-2.5">
-            <h3 className="text-sm font-semibold text-slate-900">Simpan Salinan Data</h3>
-            <p className="text-[13.5px] text-slate-600 leading-relaxed">
+            <h3 className="text-sm font-semibold text-[#1f1718]">Simpan Salinan Data</h3>
+            <p className="text-[13.5px] text-[#5c4f50] leading-relaxed">
               Unduh salinan seluruh transaksi Kas Keluarga, Kas Usaha ({transactions.length} baris),
               dan pengaturan persentase ({allocation.donatesPct}/{allocation.investsPct}/
               {allocation.wantsPct}/{allocation.needsPct}) ke perangkat Anda.
@@ -154,7 +154,7 @@ export function BackupModal({
               <button
                 type="button"
                 onClick={handleExport}
-                className="h-10 px-4 w-full sm:w-auto rounded-lg bg-[#0f766e] text-white text-sm font-semibold hover:bg-[#115e59] inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+                className="h-10 px-4 w-full sm:w-auto rounded-lg bg-[#6b1122] text-white text-sm font-semibold hover:bg-[#4f0c19] inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#c9a86a]/50"
               >
                 <Download className="w-4 h-4" aria-hidden="true" />
                 <span>Unduh Salinan Data</span>
@@ -162,9 +162,9 @@ export function BackupModal({
             </div>
           </div>
 
-          <div className="border-t border-slate-200 pt-5 flex flex-col gap-3">
-            <h3 className="text-sm font-semibold text-slate-900">Pulihkan dari Salinan</h3>
-            <p className="text-[13.5px] text-slate-600 leading-relaxed">
+          <div className="border-t border-[#e7dfd8] pt-5 flex flex-col gap-3">
+            <h3 className="text-sm font-semibold text-[#1f1718]">Pulihkan dari Salinan</h3>
+            <p className="text-[13.5px] text-[#5c4f50] leading-relaxed">
               Pilih file cadangan yang pernah Anda simpan sebelumnya untuk memulihkan atau
               menggabungkan catatan ke akun Anda.
             </p>
@@ -182,32 +182,32 @@ export function BackupModal({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isImporting}
-                className="h-10 px-4 w-full sm:w-auto rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium hover:bg-slate-100 disabled:opacity-60 inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+                className="h-10 px-4 w-full sm:w-auto rounded-lg border border-[#d6cbc4] bg-white text-[#3a2f30] text-sm font-medium hover:bg-[#f4eee9] disabled:opacity-60 inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Upload className="w-4 h-4" aria-hidden="true" />
                 <span>Pilih File Cadangan</span>
               </button>
               {selectedFileName && (
-                <span className="text-xs text-slate-500 truncate max-w-[260px]">
+                <span className="text-xs text-[#7a6c6d] truncate max-w-[260px]">
                   {selectedFileName}
                 </span>
               )}
             </div>
 
             {preview && preview.valid && (
-              <div className="rounded-lg bg-slate-100 border border-slate-200 p-3.5 flex flex-col gap-3 text-[13px]">
-                <div className="flex flex-wrap gap-x-4 gap-y-1 text-slate-700">
+              <div className="rounded-lg bg-[#f4eee9] border border-[#e7dfd8] p-3.5 flex flex-col gap-3 text-[13px]">
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-[#4a3e3f]">
                   <span>
-                    Valid: <strong className="font-mono tabular-nums text-slate-900">{preview.validCount}</strong>
+                    Valid: <strong className="font-mono tabular-nums text-[#1f1718]">{preview.validCount}</strong>
                   </span>
                   <span>
-                    Keluarga: <strong className="font-mono tabular-nums text-slate-900">{preview.kasKeluargaCount}</strong>
+                    Keluarga: <strong className="font-mono tabular-nums text-[#1f1718]">{preview.kasKeluargaCount}</strong>
                   </span>
                   <span>
-                    Usaha: <strong className="font-mono tabular-nums text-slate-900">{preview.kasUsahaCount}</strong>
+                    Usaha: <strong className="font-mono tabular-nums text-[#1f1718]">{preview.kasUsahaCount}</strong>
                   </span>
                   {preview.skippedCount > 0 && (
-                    <span className="text-[#b91c1c]">
+                    <span className="text-[#c81e1e]">
                       Dilewati: <strong className="font-mono tabular-nums">{preview.skippedCount}</strong>
                     </span>
                   )}
@@ -221,28 +221,28 @@ export function BackupModal({
                   </ul>
                 )}
 
-                <div className="flex flex-col gap-2 pt-2 border-t border-slate-200">
-                  <label className="flex items-start gap-2 cursor-pointer text-slate-700">
+                <div className="flex flex-col gap-2 pt-2 border-t border-[#e7dfd8]">
+                  <label className="flex items-start gap-2 cursor-pointer text-[#4a3e3f]">
                     <input
                       type="radio"
                       name="importMode"
                       value="merge"
                       checked={importMode === 'merge'}
                       onChange={() => setImportMode('merge')}
-                      className="mt-1 accent-[#0f766e]"
+                      className="mt-1 accent-[#6b1122]"
                     />
                     <span>
                       <strong>Gabungkan</strong> — Tambahkan transaksi dari file tanpa menghapus data saat ini.
                     </span>
                   </label>
-                  <label className="flex items-start gap-2 cursor-pointer text-slate-700">
+                  <label className="flex items-start gap-2 cursor-pointer text-[#4a3e3f]">
                     <input
                       type="radio"
                       name="importMode"
                       value="replace"
                       checked={importMode === 'replace'}
                       onChange={() => setImportMode('replace')}
-                      className="mt-1 accent-[#b91c1c]"
+                      className="mt-1 accent-[#c81e1e]"
                     />
                     <span>
                       <strong>Ganti semua data</strong> — Hapus seluruh transaksi lama di akun ini lalu ganti dengan isi file.
@@ -257,7 +257,7 @@ export function BackupModal({
                       setPreview(null);
                       setSelectedFileName('');
                     }}
-                    className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-slate-700 text-[13px] font-medium hover:bg-slate-50 cursor-pointer"
+                    className="h-9 px-3 rounded-lg border border-[#d6cbc4] bg-white text-[#4a3e3f] text-[13px] font-medium hover:bg-[#faf6f3] cursor-pointer"
                   >
                     Batal
                   </button>
@@ -267,8 +267,8 @@ export function BackupModal({
                     disabled={isImporting || preview.validCount === 0}
                     className={`h-9 px-4 rounded-lg text-white text-[13px] font-semibold disabled:opacity-50 cursor-pointer ${
                       importMode === 'replace'
-                        ? 'bg-[#b91c1c] hover:bg-[#991b1b]'
-                        : 'bg-[#0f766e] hover:bg-[#115e59]'
+                        ? 'bg-[#c81e1e] hover:bg-[#991b1b]'
+                        : 'bg-[#6b1122] hover:bg-[#4f0c19]'
                     }`}
                   >
                     {isImporting
@@ -288,10 +288,10 @@ export function BackupModal({
               aria-live="polite"
               className={`text-[13.5px] font-medium ${
                 status.type === 'error'
-                  ? 'text-[#b91c1c]'
+                  ? 'text-[#c81e1e]'
                   : status.type === 'success'
                     ? 'text-[#15803d]'
-                    : 'text-slate-600'
+                    : 'text-[#5c4f50]'
               }`}
             >
               {status.text}

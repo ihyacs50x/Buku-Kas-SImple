@@ -34,18 +34,18 @@ export class ErrorBoundary extends React.Component<
   render(): React.ReactNode {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center px-6 py-12">
-          <div className="w-full max-w-md bg-white border border-slate-200 rounded-[10px] p-6 space-y-4">
-            <h1 className="text-lg font-bold tracking-tight text-slate-900">
+        <div className="min-h-screen bg-[#faf7f5] flex items-center justify-center px-6 py-12">
+          <div className="w-full max-w-md bg-white border border-[#e7dfd8] rounded-[10px] p-6 space-y-4">
+            <h1 className="text-lg font-bold tracking-tight text-[#1f1718]">
               Terjadi kendala saat menampilkan halaman
             </h1>
-            <p className="text-sm text-slate-600 leading-relaxed">
+            <p className="text-sm text-[#5c4f50] leading-relaxed">
               {this.state.message || 'Silakan muat ulang halaman untuk mencoba kembali.'}
             </p>
             <button
               type="button"
               onClick={this.handleReload}
-              className="h-10 px-4 rounded-lg bg-[#0f766e] text-white text-sm font-semibold hover:bg-[#115e59] transition-colors cursor-pointer"
+              className="h-10 px-4 rounded-lg bg-[#6b1122] text-white text-sm font-semibold hover:bg-[#4f0c19] transition-colors cursor-pointer"
             >
               Muat Ulang Halaman
             </button>
