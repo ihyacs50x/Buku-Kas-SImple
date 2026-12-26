@@ -121,6 +121,20 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidTarget(data, userId) {
+      return data.keys().hasAll(['ownerId', 'namaTarget', 'kebutuhanDana', 'pencapaianSaatIni', 'targetWaktu', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'namaTarget', 'kebutuhanDana', 'pencapaianSaatIni', 'targetWaktu', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidString(data.namaTarget, 1, 120)
+        && isValidAmount(data.kebutuhanDana)
+        && isValidAmount(data.pencapaianSaatIni)
+        && isValidOptionalDate(data.targetWaktu)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // Collection: /users/{userId}
     match /users/{userId} {
       allow get: if isVerified() && isValidId(userId) && isOwner(userId);
@@ -221,6 +235,33 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly(['jenisAset', 'lokasiProduk', 'nilaiPokok', 'tanggalBeli', 'tanggalJatuhTempo', 'updatedAt']);
 
         allow delete: if isVerified() && isValidId(userId) && isValidId(assetId) && isOwner(userId);
+      }
+
+      // Subcollection: /users/{userId}/targets/{targetId}
+      match /targets/{targetId} {
+        allow get: if isVerified() && isValidId(userId) && isValidId(targetId) && isOwner(userId);
+        allow list: if isVerified() && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(targetId)
+          && isOwner(userId)
+          && isValidTarget(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(targetId)
+          && isOwner(userId)
+          && isValidTarget(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['namaTarget', 'kebutuhanDana', 'pencapaianSaatIni', 'targetWaktu', 'updatedAt']);
+
+        allow delete: if isVerified() && isValidId(userId) && isValidId(targetId) && isOwner(userId);
       }
     }
   }

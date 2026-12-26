@@ -25,4 +25,7 @@
 12. **Client-forged timestamp**: `createdAt: Timestamp(2020-01-01)` != `request.time` -> `PERMISSION_DENIED`.
 13. **Asset invariants**: `Asset` wajib memiliki `jenisAset` `1..80` karakter, `lokasiProduk` `1..160` karakter, `nilaiPokok >= 0`, `tanggalBeli` berformat `YYYY-MM-DD`, dan `tanggalJatuhTempo` berupa `null` atau `YYYY-MM-DD`.
 14. **Cross-tenant/shadow write on Asset**: Mengubah `ownerId`/`createdAt`, menyisipkan field liar, atau mengirim nilai negatif/tanggal salah pada `/users/{userId}/assets/{assetId}` -> `PERMISSION_DENIED`.
+15. **Target invariants**: `Target` wajib memiliki `namaTarget` `1..120` karakter, `kebutuhanDana >= 0`, `pencapaianSaatIni >= 0`, dan `targetWaktu` berupa `null` atau `YYYY-MM-DD`.
+16. **Cross-tenant/shadow write on Target**: Mengubah `ownerId`/`createdAt`, menyisipkan field liar, atau mengirim nilai negatif/tanggal salah pada `/users/{userId}/targets/{targetId}` -> `PERMISSION_DENIED`.
+
 

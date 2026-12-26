@@ -783,8 +783,8 @@ export function AssetPanel({
                 Cadangan &amp; Pulihkan Data
               </h3>
               <p className="text-[13px] text-[#7a6c6d] leading-snug">
-                Simpan salinan atau pulihkan seluruh catatan Kas Keluarga, Kas Usaha, dan Neraca
-                Aset Anda.
+                Simpan salinan atau pulihkan seluruh catatan Kas Keluarga, Kas Usaha, Neraca Aset,
+                dan Target Anda.
               </p>
             </div>
             <button

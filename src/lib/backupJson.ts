@@ -9,7 +9,10 @@ import {
   MAX_ASSET_LOCATION_LEN,
   MAX_ASSET_TYPE_LEN,
   MAX_DESCRIPTION_LEN,
+  MAX_TARGET_NAME_LEN,
   SheetKey,
+  TargetInput,
+  TargetRecord,
   TransactionRecord,
   WalletKey,
 } from '../types/cashbook';
@@ -35,6 +38,9 @@ export interface ParsedBackupPreview {
   hasAssetsSection: boolean;
   assetValidCount: number;
   assetSkippedCount: number;
+  hasTargetsSection: boolean;
+  targetValidCount: number;
+  targetSkippedCount: number;
   skippedReasons: string[];
 }
 
@@ -42,6 +48,7 @@ export function buildBackupPayload(
   transactions: TransactionRecord[],
   allocation: AllocationRatios,
   assets: AssetRecord[] = [],
+  targets: TargetRecord[] = [],
 ): BackupPayloadV1 {
   return {
     app: 'buku-kas-usaha-keluarga',
@@ -70,6 +77,12 @@ export function buildBackupPayload(
       tanggalBeli: asset.tanggalBeli,
       tanggalJatuhTempo: asset.tanggalJatuhTempo || null,
     })),
+    targets: targets.map((target) => ({
+      namaTarget: target.namaTarget,
+      kebutuhanDana: target.kebutuhanDana,
+      pencapaianSaatIni: target.pencapaianSaatIni,
+      targetWaktu: target.targetWaktu || null,
+    })),
   };
 }
 
@@ -77,8 +90,9 @@ export function downloadBackupFile(
   transactions: TransactionRecord[],
   allocation: AllocationRatios,
   assets: AssetRecord[] = [],
+  targets: TargetRecord[] = [],
 ): string {
-  const payload = buildBackupPayload(transactions, allocation, assets);
+  const payload = buildBackupPayload(transactions, allocation, assets, targets);
   const json = JSON.stringify(payload, null, 2);
   const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -108,6 +122,9 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
     hasAssetsSection: false,
     assetValidCount: 0,
     assetSkippedCount: 0,
+    hasTargetsSection: false,
+    targetValidCount: 0,
+    targetSkippedCount: 0,
     skippedReasons: [],
   });
 
@@ -281,6 +298,62 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
     }
   }
 
+  // Optional targets section (backward compatible with older backups)
+  const hasTargetsSection = Array.isArray(obj.targets);
+  const validTargets: TargetInput[] = [];
+  let targetSkippedCount = 0;
+
+  if (hasTargetsSection) {
+    const rawTargets = obj.targets as unknown[];
+    for (let i = 0; i < rawTargets.length; i += 1) {
+      const item = rawTargets[i];
+      const rowLabel = `Target ${i + 1}`;
+      if (!item || typeof item !== 'object') {
+        targetSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: format data target tidak sesuai.`);
+        continue;
+      }
+      const row = item as Record<string, unknown>;
+      const namaTarget = String(row.namaTarget || '').trim().slice(0, MAX_TARGET_NAME_LEN);
+      if (!namaTarget) {
+        targetSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: nama target kosong.`);
+        continue;
+      }
+      const kebutuhanDana = Math.round(Number(row.kebutuhanDana) || 0);
+      const pencapaianSaatIni = Math.round(Number(row.pencapaianSaatIni) || 0);
+      if (
+        !Number.isFinite(kebutuhanDana) ||
+        !Number.isFinite(pencapaianSaatIni) ||
+        kebutuhanDana < 0 ||
+        pencapaianSaatIni < 0 ||
+        kebutuhanDana > MAX_AMOUNT ||
+        pencapaianSaatIni > MAX_AMOUNT
+      ) {
+        targetSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: nominal target tidak valid.`);
+        continue;
+      }
+      const rawDate = row.targetWaktu ? String(row.targetWaktu).trim() : '';
+      let targetWaktu: string | null = null;
+      if (rawDate) {
+        if (!isValidCalendarDate(rawDate)) {
+          targetSkippedCount += 1;
+          skippedReasons.push(`${rowLabel}: target waktu tidak valid.`);
+          continue;
+        }
+        targetWaktu = rawDate;
+      }
+
+      validTargets.push({
+        namaTarget,
+        kebutuhanDana,
+        pencapaianSaatIni,
+        targetWaktu,
+      });
+    }
+  }
+
   const payload: BackupPayloadV1 = {
     app: 'buku-kas-usaha-keluarga',
     version: 1,
@@ -289,6 +362,7 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
     allocation,
     transactions: validTransactions,
     ...(hasAssetsSection ? { assets: validAssets } : {}),
+    ...(hasTargetsSection ? { targets: validTargets } : {}),
   };
 
   return {
@@ -303,6 +377,9 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
     hasAssetsSection,
     assetValidCount: validAssets.length,
     assetSkippedCount,
+    hasTargetsSection,
+    targetValidCount: validTargets.length,
+    targetSkippedCount,
     skippedReasons: skippedReasons.slice(0, 8),
   };
 }

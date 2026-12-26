@@ -165,7 +165,7 @@ export const ALLOC_CATEGORIES: readonly AllocationCategoryMeta[] = [
   },
 ];
 
-export type WorkspaceTabKey = SheetKey | 'neracaAset';
+export type WorkspaceTabKey = SheetKey | 'neracaAset' | 'target';
 
 export interface AssetRecord {
   id: string;
@@ -187,8 +187,27 @@ export interface AssetInput {
   tanggalJatuhTempo: string | null;
 }
 
+export interface TargetRecord {
+  id: string;
+  ownerId: string;
+  namaTarget: string;
+  kebutuhanDana: number;
+  pencapaianSaatIni: number;
+  targetWaktu: string | null; // YYYY-MM-DD | null
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface TargetInput {
+  namaTarget: string;
+  kebutuhanDana: number;
+  pencapaianSaatIni: number;
+  targetWaktu: string | null;
+}
+
 export const MAX_ASSET_TYPE_LEN = 80;
 export const MAX_ASSET_LOCATION_LEN = 160;
+export const MAX_TARGET_NAME_LEN = 120;
 
 export const CATEGORY_ERROR_TEXT =
   'Pilih jenis pengeluaran (Donates, Invests, Wants, atau Needs) untuk Uang Keluarga Keluar.';
@@ -210,4 +229,5 @@ export interface BackupPayloadV1 {
     keluar: number;
   }>;
   assets?: AssetInput[];
+  targets?: TargetInput[];
 }

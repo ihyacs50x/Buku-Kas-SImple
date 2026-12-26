@@ -4,6 +4,7 @@ import {
   AllocationRatios,
   AssetRecord,
   BackupPayloadV1,
+  TargetRecord,
   TransactionRecord,
 } from '../types/cashbook';
 import {
@@ -16,18 +17,27 @@ interface BackupModalProps {
   open: boolean;
   transactions: TransactionRecord[];
   assets: AssetRecord[];
+  targets: TargetRecord[];
   allocation: AllocationRatios;
   onClose: () => void;
   onImport: (
     payload: BackupPayloadV1,
     mode: 'merge' | 'replace',
-  ) => Promise<{ imported: number; deleted: number; importedAssets: number; deletedAssets: number }>;
+  ) => Promise<{
+    imported: number;
+    deleted: number;
+    importedAssets: number;
+    deletedAssets: number;
+    importedTargets: number;
+    deletedTargets: number;
+  }>;
 }
 
 export function BackupModal({
   open,
   transactions,
   assets,
+  targets,
   allocation,
   onClose,
   onImport,
@@ -61,9 +71,9 @@ export function BackupModal({
 
   const handleExport = () => {
     try {
-      const fileName = downloadBackupFile(transactions, allocation, assets);
+      const fileName = downloadBackupFile(transactions, allocation, assets, targets);
       setStatus({
-        text: `Salinan data berhasil diunduh: ${fileName} (${transactions.length} transaksi, ${assets.length} aset).`,
+        text: `Salinan data berhasil diunduh: ${fileName} (${transactions.length} transaksi, ${assets.length} aset, ${targets.length} target).`,
         type: 'success',
       });
     } catch (err) {
@@ -102,16 +112,27 @@ export function BackupModal({
 
     try {
       const result = await onImport(preview.payload, importMode);
-      const assetNote =
-        preview.hasAssetsSection || result.importedAssets > 0
-          ? `, ${result.importedAssets} aset`
-          : '';
+      const extras: string[] = [];
+      if (preview.hasAssetsSection || result.importedAssets > 0) {
+        extras.push(`${result.importedAssets} aset`);
+      }
+      if (preview.hasTargetsSection || result.importedTargets > 0) {
+        extras.push(`${result.importedTargets} target`);
+      }
+      const extraNote = extras.length > 0 ? `, ${extras.join(', ')}` : '';
+      const deletedExtras: string[] = [];
+      if (preview.hasAssetsSection) {
+        deletedExtras.push(`${result.deletedAssets} aset lama dihapus`);
+      }
+      if (preview.hasTargetsSection) {
+        deletedExtras.push(`${result.deletedTargets} target lama dihapus`);
+      }
       const desc =
         importMode === 'replace'
           ? `Berhasil mengganti data (${result.deleted} transaksi lama dihapus${
-              preview.hasAssetsSection ? `, ${result.deletedAssets} aset lama dihapus` : ''
-            }; ${result.imported} transaksi${assetNote} dipulihkan).`
-          : `Berhasil menggabungkan ${result.imported} transaksi${assetNote} ke akun Anda.`;
+              deletedExtras.length > 0 ? `, ${deletedExtras.join(', ')}` : ''
+            }; ${result.imported} transaksi${extraNote} dipulihkan).`
+          : `Berhasil menggabungkan ${result.imported} transaksi${extraNote} ke akun Anda.`;
       setStatus({ text: desc, type: 'success' });
       setPreview(null);
       setSelectedFileName('');
@@ -156,8 +177,8 @@ export function BackupModal({
             <h3 className="text-sm font-semibold text-[#1f1718]">Simpan Salinan Data</h3>
             <p className="text-[13.5px] text-[#5c4f50] leading-relaxed">
               Unduh salinan seluruh transaksi Kas Keluarga, Kas Usaha ({transactions.length} baris),
-              Neraca Aset ({assets.length} aset), dan pengaturan persentase (
-              {allocation.donatesPct}/{allocation.investsPct}/{allocation.wantsPct}/
+              Neraca Aset ({assets.length} aset), Target ({targets.length} target), dan pengaturan
+              persentase ({allocation.donatesPct}/{allocation.investsPct}/{allocation.wantsPct}/
               {allocation.needsPct}) ke perangkat Anda.
             </p>
             <div>
@@ -221,11 +242,20 @@ export function BackupModal({
                       Aset: <strong className="font-mono tabular-nums text-[#1f1718]">{preview.assetValidCount}</strong>
                     </span>
                   )}
-                  {(preview.skippedCount > 0 || preview.assetSkippedCount > 0) && (
+                  {preview.hasTargetsSection && (
+                    <span>
+                      Target: <strong className="font-mono tabular-nums text-[#1f1718]">{preview.targetValidCount}</strong>
+                    </span>
+                  )}
+                  {(preview.skippedCount > 0 ||
+                    preview.assetSkippedCount > 0 ||
+                    preview.targetSkippedCount > 0) && (
                     <span className="text-[#c81e1e]">
                       Dilewati:{' '}
                       <strong className="font-mono tabular-nums">
-                        {preview.skippedCount + preview.assetSkippedCount}
+                        {preview.skippedCount +
+                          preview.assetSkippedCount +
+                          preview.targetSkippedCount}
                       </strong>
                     </span>
                   )}
@@ -263,8 +293,15 @@ export function BackupModal({
                       className="mt-1 accent-[#c81e1e]"
                     />
                     <span>
-                      <strong>Ganti semua data</strong> — Hapus seluruh data lama di akun ini
-                      {preview.hasAssetsSection ? ' (termasuk Neraca Aset)' : ' (Neraca Aset tetap aman karena tidak ada di file ini)'} lalu ganti dengan isi file.
+                      <strong>Ganti semua data</strong> — Hapus seluruh transaksi lama di akun ini
+                      {preview.hasAssetsSection && preview.hasTargetsSection
+                        ? ' (termasuk Neraca Aset dan Target)'
+                        : preview.hasAssetsSection
+                          ? ' (termasuk Neraca Aset; Target tetap aman karena tidak ada di file ini)'
+                          : preview.hasTargetsSection
+                            ? ' (termasuk Target; Neraca Aset tetap aman karena tidak ada di file ini)'
+                            : ' (Neraca Aset dan Target tetap aman karena tidak ada di file ini)'}{' '}
+                      lalu ganti dengan isi file.
                     </span>
                   </label>
                 </div>
@@ -284,7 +321,10 @@ export function BackupModal({
                     type="button"
                     onClick={handleExecuteImport}
                     disabled={
-                      isImporting || (preview.validCount === 0 && preview.assetValidCount === 0)
+                      isImporting ||
+                      (preview.validCount === 0 &&
+                        preview.assetValidCount === 0 &&
+                        preview.targetValidCount === 0)
                     }
                     className={`h-9 px-4 rounded-lg text-white text-[13px] font-semibold disabled:opacity-50 cursor-pointer ${
                       importMode === 'replace'

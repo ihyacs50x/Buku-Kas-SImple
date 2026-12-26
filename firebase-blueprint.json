@@ -208,6 +208,60 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "Target": {
+      "title": "Target",
+      "description": "Catatan target dana milik satu pengguna pada tab Target.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik target.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "namaTarget": {
+          "type": "string",
+          "description": "Nama target keuangan (1-120 karakter).",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "kebutuhanDana": {
+          "type": "number",
+          "description": "Total kebutuhan dana target dalam Rupiah (>= 0)."
+        },
+        "pencapaianSaatIni": {
+          "type": "number",
+          "description": "Jumlah dana yang sudah tercapai saat ini dalam Rupiah (>= 0)."
+        },
+        "targetWaktu": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Target waktu pencapaian dalam format YYYY-MM-DD atau null bila fleksibel."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat target dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat target terakhir diubah."
+        }
+      },
+      "required": [
+        "ownerId",
+        "namaTarget",
+        "kebutuhanDana",
+        "pencapaianSaatIni",
+        "targetWaktu",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -226,6 +280,10 @@
     "/users/{userId}/assets/{assetId}": {
       "schema": { "$ref": "#/entities/Asset" },
       "description": "Subkoleksi seluruh catatan Neraca Aset milik pengguna."
+    },
+    "/users/{userId}/targets/{targetId}": {
+      "schema": { "$ref": "#/entities/Target" },
+      "description": "Subkoleksi seluruh catatan target keuangan milik pengguna."
     }
   }
 }

@@ -23,6 +23,8 @@ import {
   DEFAULT_ALLOCATION,
   SHEET_META,
   SheetKey,
+  TargetInput,
+  TargetRecord,
   TransactionInput,
   TransactionRecord,
   TransactionWithBalance,
@@ -39,13 +41,16 @@ import {
 } from './lib/firebase';
 import {
   createAsset,
+  createTarget,
   createTransactionsBatch,
   deleteAsset,
+  deleteTarget,
   deleteTransaction,
   ensureUserProfile,
   importBackupBatch,
   saveAllocationSettings,
   updateAsset,
+  updateTarget,
   updateTransaction,
 } from './lib/cashbookService';
 import {
@@ -67,9 +72,13 @@ import { BackupModal } from './components/BackupModal';
 import { AssetPanel } from './components/AssetPanel';
 import { AssetEditModal } from './components/AssetEditModal';
 import { AssetDeleteConfirmModal } from './components/AssetDeleteConfirmModal';
+import { TargetPanel } from './components/TargetPanel';
+import { TargetEditModal } from './components/TargetEditModal';
+import { TargetDeleteConfirmModal } from './components/TargetDeleteConfirmModal';
 
 const TRANSACTIONS_LIMIT = 1500;
 const ASSETS_LIMIT = 1000;
+const TARGETS_LIMIT = 500;
 
 function toMillis(val: unknown): number {
   if (val instanceof Timestamp) return val.toMillis();
@@ -90,12 +99,15 @@ export default function App() {
     kasKeluarga: null,
     kasUsaha: null,
     neracaAset: null,
+    target: null,
   });
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [assets, setAssets] = useState<AssetRecord[]>([]);
+  const [targets, setTargets] = useState<TargetRecord[]>([]);
   const [allocation, setAllocation] = useState<AllocationRatios>(DEFAULT_ALLOCATION);
   const [isLoadingData, setIsLoadingData] = useState(false);
   const [isLoadingAssets, setIsLoadingAssets] = useState(false);
+  const [isLoadingTargets, setIsLoadingTargets] = useState(false);
   const [syncError, setSyncError] = useState('');
 
   const [showAllocationModal, setShowAllocationModal] = useState(false);
@@ -104,6 +116,8 @@ export default function App() {
   const [deletingTx, setDeletingTx] = useState<TransactionWithBalance | null>(null);
   const [editingAsset, setEditingAsset] = useState<AssetRecord | null>(null);
   const [deletingAsset, setDeletingAsset] = useState<AssetRecord | null>(null);
+  const [editingTarget, setEditingTarget] = useState<TargetRecord | null>(null);
+  const [deletingTarget, setDeletingTarget] = useState<TargetRecord | null>(null);
   const [toast, setToast] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
@@ -125,6 +139,7 @@ export default function App() {
         setProfileReady(false);
         setTransactions([]);
         setAssets([]);
+        setTargets([]);
         setAllocation(DEFAULT_ALLOCATION);
         setSyncError('');
       }
@@ -159,6 +174,7 @@ export default function App() {
     if (!authReady || !uid || !profileReady) return;
     setIsLoadingData(true);
     setIsLoadingAssets(true);
+    setIsLoadingTargets(true);
     setSyncError('');
 
     const txPath = `users/${uid}/transactions`;
@@ -281,10 +297,51 @@ export default function App() {
       },
     );
 
+    const targetPath = `users/${uid}/targets`;
+    const targetQuery = query(
+      collection(db, 'users', uid, 'targets'),
+      where('ownerId', '==', uid),
+      limit(TARGETS_LIMIT),
+    );
+    const unsubTargets = onSnapshot(
+      targetQuery,
+      (snapshot) => {
+        const list: TargetRecord[] = [];
+        for (const docSnap of snapshot.docs) {
+          const d = docSnap.data();
+          list.push({
+            id: docSnap.id,
+            ownerId: String(d.ownerId || uid),
+            namaTarget: String(d.namaTarget || ''),
+            kebutuhanDana: Number(d.kebutuhanDana) || 0,
+            pencapaianSaatIni: Number(d.pencapaianSaatIni) || 0,
+            targetWaktu:
+              typeof d.targetWaktu === 'string' && d.targetWaktu.trim()
+                ? d.targetWaktu.trim()
+                : null,
+            createdAtMs: toMillis(d.createdAt),
+            updatedAtMs: toMillis(d.updatedAt),
+          });
+        }
+        setTargets(list);
+        setIsLoadingTargets(false);
+      },
+      (error) => {
+        setIsLoadingTargets(false);
+        setSyncError(getFriendlyFirestoreMessage(error));
+        try {
+          handleFirestoreError(error, OperationType.LIST, targetPath);
+        } catch {
+          // already logged cleanly
+        }
+      },
+    );
+
     return () => {
       unsubTx();
       unsubAlloc();
       unsubAssets();
+      unsubTargets();
     };
   }, [authReady, uid, profileReady]);
 
@@ -444,6 +501,38 @@ export default function App() {
     }
   };
 
+  const handleSaveTarget = async (input: TargetInput) => {
+    if (!uid) throw new Error('Sesi login tidak ditemukan.');
+    if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
+    try {
+      await createTarget(uid, input);
+      showToast('Target berhasil ditambahkan.');
+    } catch (err) {
+      throw new Error(getFriendlyFirestoreMessage(err));
+    }
+  };
+
+  const handleUpdateTarget = async (targetId: string, input: TargetInput) => {
+    if (!uid) throw new Error('Sesi login tidak ditemukan.');
+    if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
+    try {
+      await updateTarget(uid, targetId, input);
+      showToast('Perubahan data target berhasil disimpan.');
+    } catch (err) {
+      throw new Error(getFriendlyFirestoreMessage(err));
+    }
+  };
+
+  const handleDeleteTarget = async (target: TargetRecord) => {
+    if (!uid) throw new Error('Sesi login tidak ditemukan.');
+    try {
+      await deleteTarget(uid, target.id);
+      showToast('Data target berhasil dihapus.');
+    } catch (err) {
+      throw new Error(getFriendlyFirestoreMessage(err));
+    }
+  };
+
   const handleImportBackup = async (
     payload: BackupPayloadV1,
     mode: 'merge' | 'replace',
@@ -452,9 +541,12 @@ export default function App() {
     if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
     try {
       const result = await importBackupBatch(uid, payload, mode);
+      const extras: string[] = [];
+      if (result.importedAssets > 0) extras.push(`${result.importedAssets} aset`);
+      if (result.importedTargets > 0) extras.push(`${result.importedTargets} target`);
       showToast(
-        result.importedAssets > 0
-          ? `${result.imported} transaksi dan ${result.importedAssets} aset berhasil diimpor.`
+        extras.length > 0
+          ? `${result.imported} transaksi dan ${extras.join(', ')} berhasil diimpor.`
           : `${result.imported} transaksi berhasil diimpor.`,
       );
       return result;
@@ -521,17 +613,18 @@ export default function App() {
           </div>
         )}
 
-        {/* Segmented tabs: Kas Keluarga | Kas Usaha | Neraca Aset */}
+        {/* Segmented tabs: Kas Keluarga | Kas Usaha | Neraca Aset | Target */}
         <nav
           role="tablist"
-          aria-label="Pilih Buku Kas dan Neraca Aset"
-          className="grid grid-cols-3 gap-1 sm:gap-1.5 p-1 sm:p-1.5 bg-[#f2ebe5] border border-[#e7dfd8] rounded-[10px]"
+          aria-label="Pilih Buku Kas, Neraca Aset, dan Target"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-1 sm:gap-1.5 p-1 sm:p-1.5 bg-[#f2ebe5] border border-[#e7dfd8] rounded-[10px]"
         >
           {(
             [
               { key: 'kasKeluarga', id: 'tabKeluarga', label: 'Kas Keluarga' },
               { key: 'kasUsaha', id: 'tabUsaha', label: 'Kas Usaha' },
               { key: 'neracaAset', id: 'tabNeracaAset', label: 'Neraca Aset' },
+              { key: 'target', id: 'tabTarget', label: 'Target' },
             ] as const
           ).map((tab, idx, arr) => {
             const selected = activeTab === tab.key;
@@ -556,7 +649,7 @@ export default function App() {
                     tabRefs.current[nextKey]?.focus();
                   }
                 }}
-                className={`h-11 sm:h-[42px] px-1.5 sm:px-4 rounded-[7px] border text-[12px] sm:text-sm font-semibold whitespace-nowrap inline-flex items-center justify-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/25 min-w-0 ${
+                className={`h-11 sm:h-[42px] px-2 sm:px-4 rounded-[7px] border text-[13px] sm:text-sm font-semibold whitespace-nowrap inline-flex items-center justify-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/25 min-w-0 ${
                   selected
                     ? 'bg-white text-[#58111e] border-[#dfd4cb] shadow-xs'
                     : 'bg-transparent text-[#5c4f50] border-transparent hover:text-[#1f1718]'
@@ -576,7 +669,9 @@ export default function App() {
               ? 'tabKeluarga'
               : activeTab === 'kasUsaha'
                 ? 'tabUsaha'
-                : 'tabNeracaAset'
+                : activeTab === 'neracaAset'
+                  ? 'tabNeracaAset'
+                  : 'tabTarget'
           }
           className="flex flex-col gap-5"
         >
@@ -587,6 +682,15 @@ export default function App() {
             onSaveAsset={handleSaveAsset}
             onEditAsset={(asset) => setEditingAsset(asset)}
             onDeleteAsset={(asset) => setDeletingAsset(asset)}
+            onOpenBackup={() => setShowBackupModal(true)}
+          />
+        ) : activeTab === 'target' ? (
+          <TargetPanel
+            targets={targets}
+            isLoading={isLoadingTargets || (!profileReady && !syncError)}
+            onSaveTarget={handleSaveTarget}
+            onEditTarget={(target) => setEditingTarget(target)}
+            onDeleteTarget={(target) => setDeletingTarget(target)}
             onOpenBackup={() => setShowBackupModal(true)}
           />
         ) : (
@@ -737,10 +841,23 @@ export default function App() {
         onConfirm={handleDeleteAsset}
       />
 
+      <TargetEditModal
+        target={editingTarget}
+        onClose={() => setEditingTarget(null)}
+        onSave={handleUpdateTarget}
+      />
+
+      <TargetDeleteConfirmModal
+        target={deletingTarget}
+        onClose={() => setDeletingTarget(null)}
+        onConfirm={handleDeleteTarget}
+      />
+
       <BackupModal
         open={showBackupModal}
         transactions={transactions}
         assets={assets}
+        targets={targets}
         allocation={allocation}
         onClose={() => setShowBackupModal(false)}
         onImport={handleImportBackup}

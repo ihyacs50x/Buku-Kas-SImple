@@ -1,6 +1,6 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { AssetRecord, SheetMetadata, TransactionWithBalance } from '../types/cashbook';
+import { AssetRecord, SheetMetadata, TargetRecord, TransactionWithBalance } from '../types/cashbook';
 import {
   formatDateDisplay,
   formatRupiah,
@@ -405,6 +405,197 @@ export function generateAssetsPdf(assets: AssetRecord[]): string {
   }
 
   const fileName = `rekap-neraca-aset-${getTodayLocalISO()}.pdf`;
+  doc.save(fileName);
+  return fileName;
+}
+
+export function generateTargetsPdf(targets: TargetRecord[]): string {
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const marginX = 14;
+  const totalKebutuhan = targets.reduce((sum, item) => sum + item.kebutuhanDana, 0);
+  const totalPencapaian = targets.reduce((sum, item) => sum + item.pencapaianSaatIni, 0);
+  const totalKekurangan = targets.reduce(
+    (sum, item) => sum + Math.max(0, item.kebutuhanDana - item.pencapaianSaatIni),
+    0,
+  );
+  const achievedCount = targets.filter(
+    (item) => item.kebutuhanDana > 0 && item.pencapaianSaatIni >= item.kebutuhanDana,
+  ).length;
+
+  // Maroon accent bar with thin champagne gold rule
+  doc.setFillColor(88, 17, 30);
+  doc.rect(marginX, 11.5, pageWidth - marginX * 2, 1.5, 'F');
+  doc.setFillColor(201, 168, 106);
+  doc.rect(marginX, 13, pageWidth - marginX * 2, 0.6, 'F');
+
+  doc.setTextColor(31, 23, 24);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(15);
+  doc.text('Rekap Target Dana', marginX, 21.5);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.2);
+  doc.setTextColor(92, 79, 80);
+  doc.text(`${targets.length} target tercatat   |   ${achievedCount} tercapai`, marginX, 27.5);
+
+  const printedAt = new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date());
+  doc.text(`Dicetak: ${printedAt}`, pageWidth - marginX, 27.5, {
+    align: 'right',
+  });
+
+  autoTable(doc, {
+    startY: 32,
+    margin: { left: marginX, right: marginX },
+    head: [['Total Kebutuhan', 'Pencapaian Saat Ini', 'Total Kekurangan']],
+    body: [
+      [
+        formatRupiah(totalKebutuhan),
+        formatRupiah(totalPencapaian),
+        formatRupiah(totalKekurangan),
+      ],
+    ],
+    theme: 'grid',
+    styles: {
+      font: 'helvetica',
+      fontSize: 9.5,
+      cellPadding: 3.4,
+      lineColor: [231, 223, 216],
+      lineWidth: 0.25,
+      textColor: [31, 23, 24],
+      halign: 'right',
+    },
+    headStyles: {
+      fillColor: [244, 238, 233],
+      textColor: [92, 79, 80],
+      fontStyle: 'bold',
+      halign: 'right',
+    },
+    columnStyles: {
+      0: { fontStyle: 'bold', halign: 'right' },
+      1: { fontStyle: 'bold', textColor: [21, 128, 61], halign: 'right' },
+      2: {
+        fontStyle: 'bold',
+        textColor: totalKekurangan > 0 ? [200, 30, 30] : [21, 128, 61],
+        halign: 'right',
+      },
+    },
+  });
+
+  const lastTable = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable;
+  const startY = (lastTable ? lastTable.finalY : 50) + 9;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(31, 23, 24);
+  doc.text('Daftar Target', marginX, startY);
+
+  const bodyRows = targets.map((item) => {
+    const kekurangan = Math.max(0, item.kebutuhanDana - item.pencapaianSaatIni);
+    return [
+      item.namaTarget,
+      formatRupiah(item.kebutuhanDana),
+      formatRupiah(item.pencapaianSaatIni),
+      kekurangan > 0 ? formatRupiah(kekurangan) : 'Tercapai',
+      item.targetWaktu ? formatDateDisplay(item.targetWaktu) : '—',
+    ];
+  });
+
+  autoTable(doc, {
+    startY: startY + 3,
+    margin: { left: marginX, right: marginX, bottom: 16 },
+    head: [['Nama Target', 'Kebutuhan Dana', 'Pencapaian', 'Kekurangan', 'Target Waktu']],
+    body: bodyRows,
+    foot: [
+      [
+        `Total (${targets.length} target)`,
+        formatRupiah(totalKebutuhan),
+        formatRupiah(totalPencapaian),
+        formatRupiah(totalKekurangan),
+        '',
+      ],
+    ],
+    showHead: 'everyPage',
+    showFoot: 'lastPage',
+    theme: 'grid',
+    styles: {
+      font: 'helvetica',
+      fontSize: 8.5,
+      cellPadding: 2.8,
+      lineColor: [231, 223, 216],
+      lineWidth: 0.2,
+      textColor: [31, 23, 24],
+      overflow: 'linebreak',
+    },
+    headStyles: {
+      fillColor: [244, 238, 233],
+      textColor: [92, 79, 80],
+      fontStyle: 'bold',
+      halign: 'right',
+    },
+    footStyles: {
+      fillColor: [244, 238, 233],
+      textColor: [31, 23, 24],
+      fontStyle: 'bold',
+      halign: 'right',
+    },
+    columnStyles: {
+      0: { halign: 'left', cellWidth: 48 },
+      1: { halign: 'right' },
+      2: { halign: 'right' },
+      3: { halign: 'right', fontStyle: 'bold' },
+      4: { halign: 'left', cellWidth: 28 },
+    },
+    didParseCell(data) {
+      const col = data.column.index;
+      if ((data.section === 'head' || data.section === 'foot') && (col === 0 || col === 4)) {
+        data.cell.styles.halign = 'left';
+      }
+      if (data.section === 'body') {
+        const item = targets[data.row.index];
+        const kekurangan = Math.max(0, item.kebutuhanDana - item.pencapaianSaatIni);
+        if (col === 2) {
+          data.cell.styles.textColor = [21, 128, 61];
+        } else if (col === 3) {
+          data.cell.styles.textColor = kekurangan > 0 ? [200, 30, 30] : [21, 128, 61];
+        } else if (col === 4 && !item.targetWaktu) {
+          data.cell.styles.textColor = [156, 142, 143];
+        }
+      }
+      if (data.section === 'foot') {
+        if (col === 2) data.cell.styles.textColor = [21, 128, 61];
+        if (col === 3) {
+          data.cell.styles.textColor = totalKekurangan > 0 ? [200, 30, 30] : [21, 128, 61];
+        }
+      }
+    },
+  });
+
+  const totalPages = doc.getNumberOfPages();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(122, 108, 109);
+  for (let p = 1; p <= totalPages; p += 1) {
+    doc.setPage(p);
+    doc.text('Buku Kas Usaha & Keluarga · Target', marginX, pageHeight - 8);
+    doc.text(`Halaman ${p} dari ${totalPages}`, pageWidth - marginX, pageHeight - 8, {
+      align: 'right',
+    });
+  }
+
+  const fileName = `rekap-target-${getTodayLocalISO()}.pdf`;
   doc.save(fileName);
   return fileName;
 }
