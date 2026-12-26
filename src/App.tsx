@@ -128,6 +128,21 @@ export default function App() {
     utang: null,
     piutang: null,
   });
+
+  const navRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const container = navRef.current;
+    const activeEl = tabRefs.current[activeTab];
+    if (!container || !activeEl) return;
+    if (container.scrollWidth <= container.clientWidth) return;
+    const targetLeft =
+      activeEl.offsetLeft - (container.clientWidth - activeEl.offsetWidth) / 2;
+    container.scrollTo({
+      left: Math.max(0, targetLeft),
+      behavior: 'smooth',
+    });
+  }, [activeTab]);
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [assets, setAssets] = useState<AssetRecord[]>([]);
   const [targets, setTargets] = useState<TargetRecord[]>([]);
@@ -854,13 +869,14 @@ export default function App() {
         </div>
       </header>
 
-      {/* Sticky segmented tabs: Home | Kas Keluarga | Kas Usaha | Neraca Aset | Target | Utang | Piutang */}
+      {/* Sticky single-row tabs: Home | Kas Keluarga | Kas Usaha | Neraca Aset | Target | Utang | Piutang */}
       <div className="sticky top-0 z-30 w-full bg-[#faf7f5]/95 backdrop-blur-sm border-b border-[#e7dfd8]">
-        <div className="max-w-[1040px] mx-auto px-4 sm:px-6 py-2.5 sm:py-3">
+        <div className="max-w-[1040px] mx-auto px-3 sm:px-6 py-2 sm:py-2.5">
           <nav
+            ref={navRef}
             role="tablist"
             aria-label="Pilih Home, Buku Kas, Neraca Aset, Target, Utang, dan Piutang"
-            className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1 sm:gap-1.5 p-1 sm:p-1.5 bg-[#f2ebe5] border border-[#e7dfd8] rounded-[10px] shadow-xs"
+            className="relative flex flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar lg:grid lg:grid-cols-7 lg:overflow-visible lg:gap-1.5 p-1 sm:p-1.5 bg-[#f2ebe5] border border-[#e7dfd8] rounded-[10px] shadow-xs"
           >
             {(
               [
@@ -896,9 +912,7 @@ export default function App() {
                       tabRefs.current[nextKey]?.focus();
                     }
                   }}
-                  className={`${
-                    isHome ? 'col-span-2 sm:col-span-1 ' : ''
-                  }h-11 sm:h-[42px] px-2 sm:px-2.5 rounded-[7px] border text-[13px] sm:text-[13.5px] font-semibold whitespace-nowrap inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/25 min-w-0 ${
+                  className={`shrink-0 lg:shrink lg:min-w-0 h-10 sm:h-[42px] px-3 sm:px-3.5 lg:px-2.5 rounded-[7px] border text-[13px] sm:text-[13.5px] font-semibold whitespace-nowrap inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/25 ${
                     selected
                       ? 'bg-white text-[#58111e] border-[#dfd4cb] shadow-xs'
                       : 'bg-transparent text-[#5c4f50] border-transparent hover:text-[#1f1718]'
