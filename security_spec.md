@@ -27,5 +27,9 @@
 14. **Cross-tenant/shadow write on Asset**: Mengubah `ownerId`/`createdAt`, menyisipkan field liar, atau mengirim nilai negatif/tanggal salah pada `/users/{userId}/assets/{assetId}` -> `PERMISSION_DENIED`.
 15. **Target invariants**: `Target` wajib memiliki `namaTarget` `1..120` karakter, `kebutuhanDana >= 0`, `pencapaianSaatIni >= 0`, dan `targetWaktu` berupa `null` atau `YYYY-MM-DD`.
 16. **Cross-tenant/shadow write on Target**: Mengubah `ownerId`/`createdAt`, menyisipkan field liar, atau mengirim nilai negatif/tanggal salah pada `/users/{userId}/targets/{targetId}` -> `PERMISSION_DENIED`.
+17. **Debt invariants**: `Debt` wajib memiliki `namaUtang` `1..120` karakter, `angsuranPerBulan >= 0`, `tanggalJatuhTempo` berformat `YYYY-MM-DD`, dan `status` dalam `['belum_lunas', 'lunas']`.
+18. **Cross-tenant/shadow write on Debt**: Mengubah `ownerId`/`createdAt`, menyisipkan field liar, mengirim `status` tidak dikenal, atau mengirim nominal negatif/tanggal salah pada `/users/{userId}/debts/{debtId}` -> `PERMISSION_DENIED`.
+19. **Receivable invariants**: `Receivable` wajib memiliki `tanggalPinjam` berformat `YYYY-MM-DD`, `namaPeminjam` `1..120` karakter, `keperluan` `1..200` karakter, `jumlah >= 0`, `rencanaBayar` `0..120` karakter, dan `status` dalam `['belum_lunas', 'lunas']`.
+20. **Cross-tenant/shadow write on Receivable**: Mengubah `ownerId`/`createdAt`, menyisipkan field liar, mengirim `status` tidak dikenal, atau mengirim nominal negatif/tanggal salah pada `/users/{userId}/receivables/{receivableId}` -> `PERMISSION_DENIED`.
 
 

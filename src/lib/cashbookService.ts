@@ -19,13 +19,20 @@ import {
   AllocationRatios,
   AssetInput,
   BackupPayloadV1,
+  DebtInput,
   MAX_AMOUNT,
   MAX_ASSET_LOCATION_LEN,
   MAX_ASSET_TYPE_LEN,
+  MAX_DEBT_NAME_LEN,
   MAX_DESCRIPTION_LEN,
   MAX_DISPLAY_NAME_LEN,
   MAX_PHOTO_URL_LEN,
+  MAX_RECEIVABLE_NAME_LEN,
+  MAX_RECEIVABLE_PLAN_LEN,
+  MAX_RECEIVABLE_PURPOSE_LEN,
   MAX_TARGET_NAME_LEN,
+  ReceivableInput,
+  SettlementStatus,
   TargetInput,
   TransactionInput,
   WalletKey,
@@ -453,6 +460,210 @@ export async function deleteTarget(uid: string, targetId: string): Promise<void>
   }
 }
 
+export function normalizeSettlementStatus(val: unknown): SettlementStatus {
+  return val === 'lunas' ? 'lunas' : 'belum_lunas';
+}
+
+export function validateAndSanitizeDebt(input: DebtInput): DebtInput {
+  const namaUtang = sanitizeString(input.namaUtang, MAX_DEBT_NAME_LEN);
+  if (!namaUtang) {
+    throw new Error('Nama utang / pemberi pinjaman wajib diisi.');
+  }
+
+  const angsuranPerBulan = sanitizeAmount(input.angsuranPerBulan);
+  const tanggalJatuhTempo = String(input.tanggalJatuhTempo || '').trim();
+  if (!isValidCalendarDate(tanggalJatuhTempo)) {
+    throw new Error('Format tanggal jatuh tempo tidak valid.');
+  }
+
+  const status = normalizeSettlementStatus(input.status);
+
+  return {
+    namaUtang,
+    angsuranPerBulan,
+    tanggalJatuhTempo,
+    status,
+  };
+}
+
+export async function createDebt(uid: string, input: DebtInput): Promise<string> {
+  const clean = validateAndSanitizeDebt(input);
+  const path = `users/${uid}/debts`;
+
+  try {
+    const docRef = await addDoc(collection(db, 'users', uid, 'debts'), {
+      ownerId: uid,
+      namaUtang: clean.namaUtang,
+      angsuranPerBulan: clean.angsuranPerBulan,
+      tanggalJatuhTempo: clean.tanggalJatuhTempo,
+      status: clean.status,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return docRef.id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateDebt(
+  uid: string,
+  debtId: string,
+  input: DebtInput,
+): Promise<void> {
+  const clean = validateAndSanitizeDebt(input);
+  const path = `users/${uid}/debts/${debtId}`;
+
+  try {
+    await updateDoc(doc(db, 'users', uid, 'debts', debtId), {
+      namaUtang: clean.namaUtang,
+      angsuranPerBulan: clean.angsuranPerBulan,
+      tanggalJatuhTempo: clean.tanggalJatuhTempo,
+      status: clean.status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateDebtStatus(
+  uid: string,
+  debtId: string,
+  status: SettlementStatus,
+): Promise<void> {
+  const cleanStatus = normalizeSettlementStatus(status);
+  const path = `users/${uid}/debts/${debtId}`;
+
+  try {
+    await updateDoc(doc(db, 'users', uid, 'debts', debtId), {
+      status: cleanStatus,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteDebt(uid: string, debtId: string): Promise<void> {
+  const path = `users/${uid}/debts/${debtId}`;
+
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'debts', debtId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export function validateAndSanitizeReceivable(input: ReceivableInput): ReceivableInput {
+  const tanggalPinjam = String(input.tanggalPinjam || '').trim();
+  if (!isValidCalendarDate(tanggalPinjam)) {
+    throw new Error('Format tanggal pinjam tidak valid.');
+  }
+
+  const namaPeminjam = sanitizeString(input.namaPeminjam, MAX_RECEIVABLE_NAME_LEN);
+  if (!namaPeminjam) {
+    throw new Error('Nama peminjam wajib diisi.');
+  }
+
+  const keperluan = sanitizeString(input.keperluan, MAX_RECEIVABLE_PURPOSE_LEN);
+  if (!keperluan) {
+    throw new Error('Keperluan pinjaman wajib diisi.');
+  }
+
+  const jumlah = sanitizeAmount(input.jumlah);
+  const rencanaBayar = sanitizeString(input.rencanaBayar, MAX_RECEIVABLE_PLAN_LEN);
+  const status = normalizeSettlementStatus(input.status);
+
+  return {
+    tanggalPinjam,
+    namaPeminjam,
+    keperluan,
+    jumlah,
+    rencanaBayar,
+    status,
+  };
+}
+
+export async function createReceivable(
+  uid: string,
+  input: ReceivableInput,
+): Promise<string> {
+  const clean = validateAndSanitizeReceivable(input);
+  const path = `users/${uid}/receivables`;
+
+  try {
+    const docRef = await addDoc(collection(db, 'users', uid, 'receivables'), {
+      ownerId: uid,
+      tanggalPinjam: clean.tanggalPinjam,
+      namaPeminjam: clean.namaPeminjam,
+      keperluan: clean.keperluan,
+      jumlah: clean.jumlah,
+      rencanaBayar: clean.rencanaBayar,
+      status: clean.status,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return docRef.id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateReceivable(
+  uid: string,
+  receivableId: string,
+  input: ReceivableInput,
+): Promise<void> {
+  const clean = validateAndSanitizeReceivable(input);
+  const path = `users/${uid}/receivables/${receivableId}`;
+
+  try {
+    await updateDoc(doc(db, 'users', uid, 'receivables', receivableId), {
+      tanggalPinjam: clean.tanggalPinjam,
+      namaPeminjam: clean.namaPeminjam,
+      keperluan: clean.keperluan,
+      jumlah: clean.jumlah,
+      rencanaBayar: clean.rencanaBayar,
+      status: clean.status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateReceivableStatus(
+  uid: string,
+  receivableId: string,
+  status: SettlementStatus,
+): Promise<void> {
+  const cleanStatus = normalizeSettlementStatus(status);
+  const path = `users/${uid}/receivables/${receivableId}`;
+
+  try {
+    await updateDoc(doc(db, 'users', uid, 'receivables', receivableId), {
+      status: cleanStatus,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteReceivable(
+  uid: string,
+  receivableId: string,
+): Promise<void> {
+  const path = `users/${uid}/receivables/${receivableId}`;
+
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'receivables', receivableId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 const BATCH_LIMIT = 400;
 
 export async function importBackupBatch(
@@ -466,17 +677,27 @@ export async function importBackupBatch(
   deletedAssets: number;
   importedTargets: number;
   deletedTargets: number;
+  importedDebts: number;
+  deletedDebts: number;
+  importedReceivables: number;
+  deletedReceivables: number;
 }> {
   const colPath = `users/${uid}/transactions`;
   const txCol = collection(db, 'users', uid, 'transactions');
   const assetCol = collection(db, 'users', uid, 'assets');
   const targetCol = collection(db, 'users', uid, 'targets');
+  const debtCol = collection(db, 'users', uid, 'debts');
+  const receivableCol = collection(db, 'users', uid, 'receivables');
   const hasAssetsSection = Array.isArray(backup.assets);
   const hasTargetsSection = Array.isArray(backup.targets);
+  const hasDebtsSection = Array.isArray(backup.debts);
+  const hasReceivablesSection = Array.isArray(backup.receivables);
 
   let deleted = 0;
   let deletedAssets = 0;
   let deletedTargets = 0;
+  let deletedDebts = 0;
+  let deletedReceivables = 0;
 
   try {
     if (mode === 'replace') {
@@ -525,6 +746,40 @@ export async function importBackupBatch(
           }
           await batch.commit();
           deletedTargets += chunk.length;
+        }
+      }
+
+      // Only replace debts if backup file actually includes a debts section (legacy-safe)
+      if (hasDebtsSection) {
+        const existingDebtsQuery = query(debtCol, where('ownerId', '==', uid), limit(2000));
+        const existingDebtsSnap = await getDocs(existingDebtsQuery);
+        const debtRefsToDelete = existingDebtsSnap.docs.map((d) => d.ref);
+
+        for (let i = 0; i < debtRefsToDelete.length; i += BATCH_LIMIT) {
+          const batch = writeBatch(db);
+          const chunk = debtRefsToDelete.slice(i, i + BATCH_LIMIT);
+          for (const r of chunk) {
+            batch.delete(r);
+          }
+          await batch.commit();
+          deletedDebts += chunk.length;
+        }
+      }
+
+      // Only replace receivables if backup file actually includes a receivables section (legacy-safe)
+      if (hasReceivablesSection) {
+        const existingRecQuery = query(receivableCol, where('ownerId', '==', uid), limit(2000));
+        const existingRecSnap = await getDocs(existingRecQuery);
+        const recRefsToDelete = existingRecSnap.docs.map((d) => d.ref);
+
+        for (let i = 0; i < recRefsToDelete.length; i += BATCH_LIMIT) {
+          const batch = writeBatch(db);
+          const chunk = recRefsToDelete.slice(i, i + BATCH_LIMIT);
+          for (const r of chunk) {
+            batch.delete(r);
+          }
+          await batch.commit();
+          deletedReceivables += chunk.length;
         }
       }
     }
@@ -600,11 +855,70 @@ export async function importBackupBatch(
       }
     }
 
+    let importedDebts = 0;
+    if (hasDebtsSection && backup.debts) {
+      for (let i = 0; i < backup.debts.length; i += BATCH_LIMIT) {
+        const batch = writeBatch(db);
+        const chunk = backup.debts.slice(i, i + BATCH_LIMIT);
+        for (const rawDebt of chunk) {
+          const clean = validateAndSanitizeDebt(rawDebt);
+          const newRef = doc(debtCol);
+          batch.set(newRef, {
+            ownerId: uid,
+            namaUtang: clean.namaUtang,
+            angsuranPerBulan: clean.angsuranPerBulan,
+            tanggalJatuhTempo: clean.tanggalJatuhTempo,
+            status: clean.status,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        await batch.commit();
+        importedDebts += chunk.length;
+      }
+    }
+
+    let importedReceivables = 0;
+    if (hasReceivablesSection && backup.receivables) {
+      for (let i = 0; i < backup.receivables.length; i += BATCH_LIMIT) {
+        const batch = writeBatch(db);
+        const chunk = backup.receivables.slice(i, i + BATCH_LIMIT);
+        for (const rawRec of chunk) {
+          const clean = validateAndSanitizeReceivable(rawRec);
+          const newRef = doc(receivableCol);
+          batch.set(newRef, {
+            ownerId: uid,
+            tanggalPinjam: clean.tanggalPinjam,
+            namaPeminjam: clean.namaPeminjam,
+            keperluan: clean.keperluan,
+            jumlah: clean.jumlah,
+            rencanaBayar: clean.rencanaBayar,
+            status: clean.status,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        await batch.commit();
+        importedReceivables += chunk.length;
+      }
+    }
+
     if (isValidAllocationRatios(backup.allocation)) {
       await saveAllocationSettings(uid, backup.allocation);
     }
 
-    return { imported, deleted, importedAssets, deletedAssets, importedTargets, deletedTargets };
+    return {
+      imported,
+      deleted,
+      importedAssets,
+      deletedAssets,
+      importedTargets,
+      deletedTargets,
+      importedDebts,
+      deletedDebts,
+      importedReceivables,
+      deletedReceivables,
+    };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, colPath);
   }

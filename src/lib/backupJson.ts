@@ -4,12 +4,21 @@ import {
   AssetInput,
   AssetRecord,
   BackupPayloadV1,
+  DebtInput,
+  DebtRecord,
   DEFAULT_ALLOCATION,
   MAX_AMOUNT,
   MAX_ASSET_LOCATION_LEN,
   MAX_ASSET_TYPE_LEN,
+  MAX_DEBT_NAME_LEN,
   MAX_DESCRIPTION_LEN,
+  MAX_RECEIVABLE_NAME_LEN,
+  MAX_RECEIVABLE_PLAN_LEN,
+  MAX_RECEIVABLE_PURPOSE_LEN,
   MAX_TARGET_NAME_LEN,
+  ReceivableInput,
+  ReceivableRecord,
+  SettlementStatus,
   SheetKey,
   TargetInput,
   TargetRecord,
@@ -41,7 +50,18 @@ export interface ParsedBackupPreview {
   hasTargetsSection: boolean;
   targetValidCount: number;
   targetSkippedCount: number;
+  hasDebtsSection: boolean;
+  debtValidCount: number;
+  debtSkippedCount: number;
+  hasReceivablesSection: boolean;
+  receivableValidCount: number;
+  receivableSkippedCount: number;
   skippedReasons: string[];
+}
+
+function parseSettlementStatus(val: unknown): SettlementStatus | null {
+  if (val === 'belum_lunas' || val === 'lunas') return val;
+  return null;
 }
 
 export function buildBackupPayload(
@@ -49,6 +69,8 @@ export function buildBackupPayload(
   allocation: AllocationRatios,
   assets: AssetRecord[] = [],
   targets: TargetRecord[] = [],
+  debts: DebtRecord[] = [],
+  receivables: ReceivableRecord[] = [],
 ): BackupPayloadV1 {
   return {
     app: 'buku-kas-usaha-keluarga',
@@ -83,6 +105,20 @@ export function buildBackupPayload(
       pencapaianSaatIni: target.pencapaianSaatIni,
       targetWaktu: target.targetWaktu || null,
     })),
+    debts: debts.map((debt) => ({
+      namaUtang: debt.namaUtang,
+      angsuranPerBulan: debt.angsuranPerBulan,
+      tanggalJatuhTempo: debt.tanggalJatuhTempo,
+      status: debt.status,
+    })),
+    receivables: receivables.map((rec) => ({
+      tanggalPinjam: rec.tanggalPinjam,
+      namaPeminjam: rec.namaPeminjam,
+      keperluan: rec.keperluan,
+      jumlah: rec.jumlah,
+      rencanaBayar: rec.rencanaBayar || '',
+      status: rec.status,
+    })),
   };
 }
 
@@ -91,8 +127,17 @@ export function downloadBackupFile(
   allocation: AllocationRatios,
   assets: AssetRecord[] = [],
   targets: TargetRecord[] = [],
+  debts: DebtRecord[] = [],
+  receivables: ReceivableRecord[] = [],
 ): string {
-  const payload = buildBackupPayload(transactions, allocation, assets, targets);
+  const payload = buildBackupPayload(
+    transactions,
+    allocation,
+    assets,
+    targets,
+    debts,
+    receivables,
+  );
   const json = JSON.stringify(payload, null, 2);
   const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -125,6 +170,12 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
     hasTargetsSection: false,
     targetValidCount: 0,
     targetSkippedCount: 0,
+    hasDebtsSection: false,
+    debtValidCount: 0,
+    debtSkippedCount: 0,
+    hasReceivablesSection: false,
+    receivableValidCount: 0,
+    receivableSkippedCount: 0,
     skippedReasons: [],
   });
 
@@ -354,6 +405,125 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
     }
   }
 
+  // Optional debts section (backward compatible with older backups)
+  const hasDebtsSection = Array.isArray(obj.debts);
+  const validDebts: DebtInput[] = [];
+  let debtSkippedCount = 0;
+
+  if (hasDebtsSection) {
+    const rawDebts = obj.debts as unknown[];
+    for (let i = 0; i < rawDebts.length; i += 1) {
+      const item = rawDebts[i];
+      const rowLabel = `Utang ${i + 1}`;
+      if (!item || typeof item !== 'object') {
+        debtSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: format data utang tidak sesuai.`);
+        continue;
+      }
+      const row = item as Record<string, unknown>;
+      const namaUtang = String(row.namaUtang || '').trim().slice(0, MAX_DEBT_NAME_LEN);
+      if (!namaUtang) {
+        debtSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: nama utang / pemberi pinjaman kosong.`);
+        continue;
+      }
+      const angsuranPerBulan = Math.round(Number(row.angsuranPerBulan) || 0);
+      if (
+        !Number.isFinite(angsuranPerBulan) ||
+        angsuranPerBulan < 0 ||
+        angsuranPerBulan > MAX_AMOUNT
+      ) {
+        debtSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: nominal angsuran tidak valid.`);
+        continue;
+      }
+      const tanggalJatuhTempo = String(row.tanggalJatuhTempo || '').trim();
+      if (!isValidCalendarDate(tanggalJatuhTempo)) {
+        debtSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: tanggal jatuh tempo tidak valid.`);
+        continue;
+      }
+      const status = parseSettlementStatus(row.status);
+      if (!status) {
+        debtSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: status utang tidak dikenal.`);
+        continue;
+      }
+
+      validDebts.push({
+        namaUtang,
+        angsuranPerBulan,
+        tanggalJatuhTempo,
+        status,
+      });
+    }
+  }
+
+  // Optional receivables section (backward compatible with older backups)
+  const hasReceivablesSection = Array.isArray(obj.receivables);
+  const validReceivables: ReceivableInput[] = [];
+  let receivableSkippedCount = 0;
+
+  if (hasReceivablesSection) {
+    const rawReceivables = obj.receivables as unknown[];
+    for (let i = 0; i < rawReceivables.length; i += 1) {
+      const item = rawReceivables[i];
+      const rowLabel = `Piutang ${i + 1}`;
+      if (!item || typeof item !== 'object') {
+        receivableSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: format data piutang tidak sesuai.`);
+        continue;
+      }
+      const row = item as Record<string, unknown>;
+      const tanggalPinjam = String(row.tanggalPinjam || '').trim();
+      if (!isValidCalendarDate(tanggalPinjam)) {
+        receivableSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: tanggal pinjam tidak valid.`);
+        continue;
+      }
+      const namaPeminjam = String(row.namaPeminjam || '')
+        .trim()
+        .slice(0, MAX_RECEIVABLE_NAME_LEN);
+      if (!namaPeminjam) {
+        receivableSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: nama peminjam kosong.`);
+        continue;
+      }
+      const keperluan = String(row.keperluan || '')
+        .trim()
+        .slice(0, MAX_RECEIVABLE_PURPOSE_LEN);
+      if (!keperluan) {
+        receivableSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: keperluan kosong.`);
+        continue;
+      }
+      const jumlah = Math.round(Number(row.jumlah) || 0);
+      if (!Number.isFinite(jumlah) || jumlah < 0 || jumlah > MAX_AMOUNT) {
+        receivableSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: jumlah piutang tidak valid.`);
+        continue;
+      }
+      const rencanaBayar = String(row.rencanaBayar || '')
+        .trim()
+        .slice(0, MAX_RECEIVABLE_PLAN_LEN);
+      const status = parseSettlementStatus(row.status);
+      if (!status) {
+        receivableSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: status piutang tidak dikenal.`);
+        continue;
+      }
+
+      validReceivables.push({
+        tanggalPinjam,
+        namaPeminjam,
+        keperluan,
+        jumlah,
+        rencanaBayar,
+        status,
+      });
+    }
+  }
+
   const payload: BackupPayloadV1 = {
     app: 'buku-kas-usaha-keluarga',
     version: 1,
@@ -363,6 +533,8 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
     transactions: validTransactions,
     ...(hasAssetsSection ? { assets: validAssets } : {}),
     ...(hasTargetsSection ? { targets: validTargets } : {}),
+    ...(hasDebtsSection ? { debts: validDebts } : {}),
+    ...(hasReceivablesSection ? { receivables: validReceivables } : {}),
   };
 
   return {
@@ -380,6 +552,12 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
     hasTargetsSection,
     targetValidCount: validTargets.length,
     targetSkippedCount,
+    hasDebtsSection,
+    debtValidCount: validDebts.length,
+    debtSkippedCount,
+    hasReceivablesSection,
+    receivableValidCount: validReceivables.length,
+    receivableSkippedCount,
     skippedReasons: skippedReasons.slice(0, 8),
   };
 }

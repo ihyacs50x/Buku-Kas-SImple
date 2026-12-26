@@ -20,7 +20,12 @@ import {
   AssetInput,
   AssetRecord,
   BackupPayloadV1,
+  DebtInput,
+  DebtRecord,
   DEFAULT_ALLOCATION,
+  ReceivableInput,
+  ReceivableRecord,
+  SettlementStatus,
   SHEET_META,
   SheetKey,
   TargetInput,
@@ -41,15 +46,24 @@ import {
 } from './lib/firebase';
 import {
   createAsset,
+  createDebt,
+  createReceivable,
   createTarget,
   createTransactionsBatch,
   deleteAsset,
+  deleteDebt,
+  deleteReceivable,
   deleteTarget,
   deleteTransaction,
   ensureUserProfile,
   importBackupBatch,
+  normalizeSettlementStatus,
   saveAllocationSettings,
   updateAsset,
+  updateDebt,
+  updateDebtStatus,
+  updateReceivable,
+  updateReceivableStatus,
   updateTarget,
   updateTransaction,
 } from './lib/cashbookService';
@@ -75,10 +89,18 @@ import { AssetDeleteConfirmModal } from './components/AssetDeleteConfirmModal';
 import { TargetPanel } from './components/TargetPanel';
 import { TargetEditModal } from './components/TargetEditModal';
 import { TargetDeleteConfirmModal } from './components/TargetDeleteConfirmModal';
+import { DebtPanel } from './components/DebtPanel';
+import { DebtEditModal } from './components/DebtEditModal';
+import { DebtDeleteConfirmModal } from './components/DebtDeleteConfirmModal';
+import { ReceivablePanel } from './components/ReceivablePanel';
+import { ReceivableEditModal } from './components/ReceivableEditModal';
+import { ReceivableDeleteConfirmModal } from './components/ReceivableDeleteConfirmModal';
 
 const TRANSACTIONS_LIMIT = 1500;
 const ASSETS_LIMIT = 1000;
 const TARGETS_LIMIT = 500;
+const DEBTS_LIMIT = 500;
+const RECEIVABLES_LIMIT = 500;
 
 function toMillis(val: unknown): number {
   if (val instanceof Timestamp) return val.toMillis();
@@ -100,14 +122,20 @@ export default function App() {
     kasUsaha: null,
     neracaAset: null,
     target: null,
+    utang: null,
+    piutang: null,
   });
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [assets, setAssets] = useState<AssetRecord[]>([]);
   const [targets, setTargets] = useState<TargetRecord[]>([]);
+  const [debts, setDebts] = useState<DebtRecord[]>([]);
+  const [receivables, setReceivables] = useState<ReceivableRecord[]>([]);
   const [allocation, setAllocation] = useState<AllocationRatios>(DEFAULT_ALLOCATION);
   const [isLoadingData, setIsLoadingData] = useState(false);
   const [isLoadingAssets, setIsLoadingAssets] = useState(false);
   const [isLoadingTargets, setIsLoadingTargets] = useState(false);
+  const [isLoadingDebts, setIsLoadingDebts] = useState(false);
+  const [isLoadingReceivables, setIsLoadingReceivables] = useState(false);
   const [syncError, setSyncError] = useState('');
 
   const [showAllocationModal, setShowAllocationModal] = useState(false);
@@ -118,6 +146,10 @@ export default function App() {
   const [deletingAsset, setDeletingAsset] = useState<AssetRecord | null>(null);
   const [editingTarget, setEditingTarget] = useState<TargetRecord | null>(null);
   const [deletingTarget, setDeletingTarget] = useState<TargetRecord | null>(null);
+  const [editingDebt, setEditingDebt] = useState<DebtRecord | null>(null);
+  const [deletingDebt, setDeletingDebt] = useState<DebtRecord | null>(null);
+  const [editingReceivable, setEditingReceivable] = useState<ReceivableRecord | null>(null);
+  const [deletingReceivable, setDeletingReceivable] = useState<ReceivableRecord | null>(null);
   const [toast, setToast] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
@@ -140,6 +172,8 @@ export default function App() {
         setTransactions([]);
         setAssets([]);
         setTargets([]);
+        setDebts([]);
+        setReceivables([]);
         setAllocation(DEFAULT_ALLOCATION);
         setSyncError('');
       }
@@ -175,6 +209,8 @@ export default function App() {
     setIsLoadingData(true);
     setIsLoadingAssets(true);
     setIsLoadingTargets(true);
+    setIsLoadingDebts(true);
+    setIsLoadingReceivables(true);
     setSyncError('');
 
     const txPath = `users/${uid}/transactions`;
@@ -337,11 +373,89 @@ export default function App() {
       },
     );
 
+    const debtPath = `users/${uid}/debts`;
+    const debtQuery = query(
+      collection(db, 'users', uid, 'debts'),
+      where('ownerId', '==', uid),
+      limit(DEBTS_LIMIT),
+    );
+    const unsubDebts = onSnapshot(
+      debtQuery,
+      (snapshot) => {
+        const list: DebtRecord[] = [];
+        for (const docSnap of snapshot.docs) {
+          const d = docSnap.data();
+          list.push({
+            id: docSnap.id,
+            ownerId: String(d.ownerId || uid),
+            namaUtang: String(d.namaUtang || ''),
+            angsuranPerBulan: Number(d.angsuranPerBulan) || 0,
+            tanggalJatuhTempo: String(d.tanggalJatuhTempo || ''),
+            status: normalizeSettlementStatus(d.status),
+            createdAtMs: toMillis(d.createdAt),
+            updatedAtMs: toMillis(d.updatedAt),
+          });
+        }
+        setDebts(list);
+        setIsLoadingDebts(false);
+      },
+      (error) => {
+        setIsLoadingDebts(false);
+        setSyncError(getFriendlyFirestoreMessage(error));
+        try {
+          handleFirestoreError(error, OperationType.LIST, debtPath);
+        } catch {
+          // already logged cleanly
+        }
+      },
+    );
+
+    const receivablePath = `users/${uid}/receivables`;
+    const receivableQuery = query(
+      collection(db, 'users', uid, 'receivables'),
+      where('ownerId', '==', uid),
+      limit(RECEIVABLES_LIMIT),
+    );
+    const unsubReceivables = onSnapshot(
+      receivableQuery,
+      (snapshot) => {
+        const list: ReceivableRecord[] = [];
+        for (const docSnap of snapshot.docs) {
+          const d = docSnap.data();
+          list.push({
+            id: docSnap.id,
+            ownerId: String(d.ownerId || uid),
+            tanggalPinjam: String(d.tanggalPinjam || ''),
+            namaPeminjam: String(d.namaPeminjam || ''),
+            keperluan: String(d.keperluan || ''),
+            jumlah: Number(d.jumlah) || 0,
+            rencanaBayar: String(d.rencanaBayar || ''),
+            status: normalizeSettlementStatus(d.status),
+            createdAtMs: toMillis(d.createdAt),
+            updatedAtMs: toMillis(d.updatedAt),
+          });
+        }
+        setReceivables(list);
+        setIsLoadingReceivables(false);
+      },
+      (error) => {
+        setIsLoadingReceivables(false);
+        setSyncError(getFriendlyFirestoreMessage(error));
+        try {
+          handleFirestoreError(error, OperationType.LIST, receivablePath);
+        } catch {
+          // already logged cleanly
+        }
+      },
+    );
+
     return () => {
       unsubTx();
       unsubAlloc();
       unsubAssets();
       unsubTargets();
+      unsubDebts();
+      unsubReceivables();
     };
   }, [authReady, uid, profileReady]);
 
@@ -533,6 +647,103 @@ export default function App() {
     }
   };
 
+  const handleSaveDebt = async (input: DebtInput) => {
+    if (!uid) throw new Error('Sesi login tidak ditemukan.');
+    if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
+    try {
+      await createDebt(uid, input);
+      showToast('Catatan utang berhasil ditambahkan.');
+    } catch (err) {
+      throw new Error(getFriendlyFirestoreMessage(err));
+    }
+  };
+
+  const handleUpdateDebt = async (debtId: string, input: DebtInput) => {
+    if (!uid) throw new Error('Sesi login tidak ditemukan.');
+    if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
+    try {
+      await updateDebt(uid, debtId, input);
+      showToast('Perubahan data utang berhasil disimpan.');
+    } catch (err) {
+      throw new Error(getFriendlyFirestoreMessage(err));
+    }
+  };
+
+  const handleToggleDebtStatus = async (debt: DebtRecord, nextStatus: SettlementStatus) => {
+    if (!uid) throw new Error('Sesi login tidak ditemukan.');
+    if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
+    try {
+      await updateDebtStatus(uid, debt.id, nextStatus);
+      showToast(
+        nextStatus === 'lunas'
+          ? `Utang "${debt.namaUtang}" ditandai Lunas.`
+          : `Utang "${debt.namaUtang}" diubah menjadi Belum Lunas.`,
+      );
+    } catch (err) {
+      throw new Error(getFriendlyFirestoreMessage(err));
+    }
+  };
+
+  const handleDeleteDebt = async (debt: DebtRecord) => {
+    if (!uid) throw new Error('Sesi login tidak ditemukan.');
+    try {
+      await deleteDebt(uid, debt.id);
+      showToast('Data utang berhasil dihapus.');
+    } catch (err) {
+      throw new Error(getFriendlyFirestoreMessage(err));
+    }
+  };
+
+  const handleSaveReceivable = async (input: ReceivableInput) => {
+    if (!uid) throw new Error('Sesi login tidak ditemukan.');
+    if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
+    try {
+      await createReceivable(uid, input);
+      showToast('Catatan piutang berhasil ditambahkan.');
+    } catch (err) {
+      throw new Error(getFriendlyFirestoreMessage(err));
+    }
+  };
+
+  const handleUpdateReceivable = async (receivableId: string, input: ReceivableInput) => {
+    if (!uid) throw new Error('Sesi login tidak ditemukan.');
+    if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
+    try {
+      await updateReceivable(uid, receivableId, input);
+      showToast('Perubahan data piutang berhasil disimpan.');
+    } catch (err) {
+      throw new Error(getFriendlyFirestoreMessage(err));
+    }
+  };
+
+  const handleToggleReceivableStatus = async (
+    receivable: ReceivableRecord,
+    nextStatus: SettlementStatus,
+  ) => {
+    if (!uid) throw new Error('Sesi login tidak ditemukan.');
+    if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
+    try {
+      await updateReceivableStatus(uid, receivable.id, nextStatus);
+      showToast(
+        nextStatus === 'lunas'
+          ? `Piutang "${receivable.namaPeminjam}" ditandai Lunas.`
+          : `Piutang "${receivable.namaPeminjam}" diubah menjadi Belum Lunas.`,
+      );
+    } catch (err) {
+      throw new Error(getFriendlyFirestoreMessage(err));
+    }
+  };
+
+  const handleDeleteReceivable = async (receivable: ReceivableRecord) => {
+    if (!uid) throw new Error('Sesi login tidak ditemukan.');
+    try {
+      await deleteReceivable(uid, receivable.id);
+      showToast('Data piutang berhasil dihapus.');
+    } catch (err) {
+      throw new Error(getFriendlyFirestoreMessage(err));
+    }
+  };
+
   const handleImportBackup = async (
     payload: BackupPayloadV1,
     mode: 'merge' | 'replace',
@@ -544,6 +755,8 @@ export default function App() {
       const extras: string[] = [];
       if (result.importedAssets > 0) extras.push(`${result.importedAssets} aset`);
       if (result.importedTargets > 0) extras.push(`${result.importedTargets} target`);
+      if (result.importedDebts > 0) extras.push(`${result.importedDebts} utang`);
+      if (result.importedReceivables > 0) extras.push(`${result.importedReceivables} piutang`);
       showToast(
         extras.length > 0
           ? `${result.imported} transaksi dan ${extras.join(', ')} berhasil diimpor.`
@@ -613,11 +826,11 @@ export default function App() {
           </div>
         )}
 
-        {/* Segmented tabs: Kas Keluarga | Kas Usaha | Neraca Aset | Target */}
+        {/* Segmented tabs: Kas Keluarga | Kas Usaha | Neraca Aset | Target | Utang | Piutang */}
         <nav
           role="tablist"
-          aria-label="Pilih Buku Kas, Neraca Aset, dan Target"
-          className="grid grid-cols-2 sm:grid-cols-4 gap-1 sm:gap-1.5 p-1 sm:p-1.5 bg-[#f2ebe5] border border-[#e7dfd8] rounded-[10px]"
+          aria-label="Pilih Buku Kas, Neraca Aset, Target, Utang, dan Piutang"
+          className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-1 sm:gap-1.5 p-1 sm:p-1.5 bg-[#f2ebe5] border border-[#e7dfd8] rounded-[10px]"
         >
           {(
             [
@@ -625,6 +838,8 @@ export default function App() {
               { key: 'kasUsaha', id: 'tabUsaha', label: 'Kas Usaha' },
               { key: 'neracaAset', id: 'tabNeracaAset', label: 'Neraca Aset' },
               { key: 'target', id: 'tabTarget', label: 'Target' },
+              { key: 'utang', id: 'tabUtang', label: 'Utang' },
+              { key: 'piutang', id: 'tabPiutang', label: 'Piutang' },
             ] as const
           ).map((tab, idx, arr) => {
             const selected = activeTab === tab.key;
@@ -649,7 +864,7 @@ export default function App() {
                     tabRefs.current[nextKey]?.focus();
                   }
                 }}
-                className={`h-11 sm:h-[42px] px-2 sm:px-4 rounded-[7px] border text-[13px] sm:text-sm font-semibold whitespace-nowrap inline-flex items-center justify-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/25 min-w-0 ${
+                className={`h-11 sm:h-[42px] px-2 sm:px-3 rounded-[7px] border text-[13px] sm:text-sm font-semibold whitespace-nowrap inline-flex items-center justify-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/25 min-w-0 ${
                   selected
                     ? 'bg-white text-[#58111e] border-[#dfd4cb] shadow-xs'
                     : 'bg-transparent text-[#5c4f50] border-transparent hover:text-[#1f1718]'
@@ -671,7 +886,11 @@ export default function App() {
                 ? 'tabUsaha'
                 : activeTab === 'neracaAset'
                   ? 'tabNeracaAset'
-                  : 'tabTarget'
+                  : activeTab === 'target'
+                    ? 'tabTarget'
+                    : activeTab === 'utang'
+                      ? 'tabUtang'
+                      : 'tabPiutang'
           }
           className="flex flex-col gap-5"
         >
@@ -691,6 +910,26 @@ export default function App() {
             onSaveTarget={handleSaveTarget}
             onEditTarget={(target) => setEditingTarget(target)}
             onDeleteTarget={(target) => setDeletingTarget(target)}
+            onOpenBackup={() => setShowBackupModal(true)}
+          />
+        ) : activeTab === 'utang' ? (
+          <DebtPanel
+            debts={debts}
+            isLoading={isLoadingDebts || (!profileReady && !syncError)}
+            onSaveDebt={handleSaveDebt}
+            onToggleStatus={handleToggleDebtStatus}
+            onEditDebt={(debt) => setEditingDebt(debt)}
+            onDeleteDebt={(debt) => setDeletingDebt(debt)}
+            onOpenBackup={() => setShowBackupModal(true)}
+          />
+        ) : activeTab === 'piutang' ? (
+          <ReceivablePanel
+            receivables={receivables}
+            isLoading={isLoadingReceivables || (!profileReady && !syncError)}
+            onSaveReceivable={handleSaveReceivable}
+            onToggleStatus={handleToggleReceivableStatus}
+            onEditReceivable={(receivable) => setEditingReceivable(receivable)}
+            onDeleteReceivable={(receivable) => setDeletingReceivable(receivable)}
             onOpenBackup={() => setShowBackupModal(true)}
           />
         ) : (
@@ -853,11 +1092,37 @@ export default function App() {
         onConfirm={handleDeleteTarget}
       />
 
+      <DebtEditModal
+        debt={editingDebt}
+        onClose={() => setEditingDebt(null)}
+        onSave={handleUpdateDebt}
+      />
+
+      <DebtDeleteConfirmModal
+        debt={deletingDebt}
+        onClose={() => setDeletingDebt(null)}
+        onConfirm={handleDeleteDebt}
+      />
+
+      <ReceivableEditModal
+        receivable={editingReceivable}
+        onClose={() => setEditingReceivable(null)}
+        onSave={handleUpdateReceivable}
+      />
+
+      <ReceivableDeleteConfirmModal
+        receivable={deletingReceivable}
+        onClose={() => setDeletingReceivable(null)}
+        onConfirm={handleDeleteReceivable}
+      />
+
       <BackupModal
         open={showBackupModal}
         transactions={transactions}
         assets={assets}
         targets={targets}
+        debts={debts}
+        receivables={receivables}
         allocation={allocation}
         onClose={() => setShowBackupModal(false)}
         onImport={handleImportBackup}

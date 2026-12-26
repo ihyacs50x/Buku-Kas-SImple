@@ -59,6 +59,10 @@ service cloud.firestore {
       return val == null || val in ['bank', 'cash'];
     }
 
+    function isValidSettlementStatus(val) {
+      return val is string && val in ['belum_lunas', 'lunas'];
+    }
+
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
@@ -131,6 +135,36 @@ service cloud.firestore {
         && isValidAmount(data.kebutuhanDana)
         && isValidAmount(data.pencapaianSaatIni)
         && isValidOptionalDate(data.targetWaktu)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDebt(data, userId) {
+      return data.keys().hasAll(['ownerId', 'namaUtang', 'angsuranPerBulan', 'tanggalJatuhTempo', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'namaUtang', 'angsuranPerBulan', 'tanggalJatuhTempo', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidString(data.namaUtang, 1, 120)
+        && isValidAmount(data.angsuranPerBulan)
+        && isValidDate(data.tanggalJatuhTempo)
+        && isValidSettlementStatus(data.status)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReceivable(data, userId) {
+      return data.keys().hasAll(['ownerId', 'tanggalPinjam', 'namaPeminjam', 'keperluan', 'jumlah', 'rencanaBayar', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'tanggalPinjam', 'namaPeminjam', 'keperluan', 'jumlah', 'rencanaBayar', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidDate(data.tanggalPinjam)
+        && isValidString(data.namaPeminjam, 1, 120)
+        && isValidString(data.keperluan, 1, 200)
+        && isValidAmount(data.jumlah)
+        && isValidString(data.rencanaBayar, 0, 120)
+        && isValidSettlementStatus(data.status)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -262,6 +296,60 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly(['namaTarget', 'kebutuhanDana', 'pencapaianSaatIni', 'targetWaktu', 'updatedAt']);
 
         allow delete: if isVerified() && isValidId(userId) && isValidId(targetId) && isOwner(userId);
+      }
+
+      // Subcollection: /users/{userId}/debts/{debtId}
+      match /debts/{debtId} {
+        allow get: if isVerified() && isValidId(userId) && isValidId(debtId) && isOwner(userId);
+        allow list: if isVerified() && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(debtId)
+          && isOwner(userId)
+          && isValidDebt(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(debtId)
+          && isOwner(userId)
+          && isValidDebt(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['namaUtang', 'angsuranPerBulan', 'tanggalJatuhTempo', 'status', 'updatedAt']);
+
+        allow delete: if isVerified() && isValidId(userId) && isValidId(debtId) && isOwner(userId);
+      }
+
+      // Subcollection: /users/{userId}/receivables/{receivableId}
+      match /receivables/{receivableId} {
+        allow get: if isVerified() && isValidId(userId) && isValidId(receivableId) && isOwner(userId);
+        allow list: if isVerified() && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(receivableId)
+          && isOwner(userId)
+          && isValidReceivable(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(receivableId)
+          && isOwner(userId)
+          && isValidReceivable(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['tanggalPinjam', 'namaPeminjam', 'keperluan', 'jumlah', 'rencanaBayar', 'status', 'updatedAt']);
+
+        allow delete: if isVerified() && isValidId(userId) && isValidId(receivableId) && isOwner(userId);
       }
     }
   }

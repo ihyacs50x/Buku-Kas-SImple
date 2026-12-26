@@ -165,7 +165,24 @@ export const ALLOC_CATEGORIES: readonly AllocationCategoryMeta[] = [
   },
 ];
 
-export type WorkspaceTabKey = SheetKey | 'neracaAset' | 'target';
+export type WorkspaceTabKey =
+  | SheetKey
+  | 'neracaAset'
+  | 'target'
+  | 'utang'
+  | 'piutang';
+
+export type SettlementStatus = 'belum_lunas' | 'lunas';
+
+export const VALID_SETTLEMENT_STATUSES: readonly SettlementStatus[] = [
+  'belum_lunas',
+  'lunas',
+];
+
+export const SETTLEMENT_STATUS_LABELS: Record<SettlementStatus, string> = {
+  belum_lunas: 'Belum Lunas',
+  lunas: 'Lunas',
+};
 
 export interface AssetRecord {
   id: string;
@@ -205,9 +222,53 @@ export interface TargetInput {
   targetWaktu: string | null;
 }
 
+export interface DebtRecord {
+  id: string;
+  ownerId: string;
+  namaUtang: string;
+  angsuranPerBulan: number;
+  tanggalJatuhTempo: string; // YYYY-MM-DD
+  status: SettlementStatus;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface DebtInput {
+  namaUtang: string;
+  angsuranPerBulan: number;
+  tanggalJatuhTempo: string;
+  status: SettlementStatus;
+}
+
+export interface ReceivableRecord {
+  id: string;
+  ownerId: string;
+  tanggalPinjam: string; // YYYY-MM-DD
+  namaPeminjam: string;
+  keperluan: string;
+  jumlah: number;
+  rencanaBayar: string;
+  status: SettlementStatus;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface ReceivableInput {
+  tanggalPinjam: string;
+  namaPeminjam: string;
+  keperluan: string;
+  jumlah: number;
+  rencanaBayar: string;
+  status: SettlementStatus;
+}
+
 export const MAX_ASSET_TYPE_LEN = 80;
 export const MAX_ASSET_LOCATION_LEN = 160;
 export const MAX_TARGET_NAME_LEN = 120;
+export const MAX_DEBT_NAME_LEN = 120;
+export const MAX_RECEIVABLE_NAME_LEN = 120;
+export const MAX_RECEIVABLE_PURPOSE_LEN = 200;
+export const MAX_RECEIVABLE_PLAN_LEN = 120;
 
 export const CATEGORY_ERROR_TEXT =
   'Pilih jenis pengeluaran (Donates, Invests, Wants, atau Needs) untuk Uang Keluarga Keluar.';
@@ -230,4 +291,6 @@ export interface BackupPayloadV1 {
   }>;
   assets?: AssetInput[];
   targets?: TargetInput[];
+  debts?: DebtInput[];
+  receivables?: ReceivableInput[];
 }

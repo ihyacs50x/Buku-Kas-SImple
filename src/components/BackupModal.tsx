@@ -4,6 +4,8 @@ import {
   AllocationRatios,
   AssetRecord,
   BackupPayloadV1,
+  DebtRecord,
+  ReceivableRecord,
   TargetRecord,
   TransactionRecord,
 } from '../types/cashbook';
@@ -18,6 +20,8 @@ interface BackupModalProps {
   transactions: TransactionRecord[];
   assets: AssetRecord[];
   targets: TargetRecord[];
+  debts: DebtRecord[];
+  receivables: ReceivableRecord[];
   allocation: AllocationRatios;
   onClose: () => void;
   onImport: (
@@ -30,6 +34,10 @@ interface BackupModalProps {
     deletedAssets: number;
     importedTargets: number;
     deletedTargets: number;
+    importedDebts: number;
+    deletedDebts: number;
+    importedReceivables: number;
+    deletedReceivables: number;
   }>;
 }
 
@@ -38,6 +46,8 @@ export function BackupModal({
   transactions,
   assets,
   targets,
+  debts,
+  receivables,
   allocation,
   onClose,
   onImport,
@@ -71,9 +81,16 @@ export function BackupModal({
 
   const handleExport = () => {
     try {
-      const fileName = downloadBackupFile(transactions, allocation, assets, targets);
+      const fileName = downloadBackupFile(
+        transactions,
+        allocation,
+        assets,
+        targets,
+        debts,
+        receivables,
+      );
       setStatus({
-        text: `Salinan data berhasil diunduh: ${fileName} (${transactions.length} transaksi, ${assets.length} aset, ${targets.length} target).`,
+        text: `Salinan data berhasil diunduh: ${fileName} (${transactions.length} transaksi, ${assets.length} aset, ${targets.length} target, ${debts.length} utang, ${receivables.length} piutang).`,
         type: 'success',
       });
     } catch (err) {
@@ -119,6 +136,12 @@ export function BackupModal({
       if (preview.hasTargetsSection || result.importedTargets > 0) {
         extras.push(`${result.importedTargets} target`);
       }
+      if (preview.hasDebtsSection || result.importedDebts > 0) {
+        extras.push(`${result.importedDebts} utang`);
+      }
+      if (preview.hasReceivablesSection || result.importedReceivables > 0) {
+        extras.push(`${result.importedReceivables} piutang`);
+      }
       const extraNote = extras.length > 0 ? `, ${extras.join(', ')}` : '';
       const deletedExtras: string[] = [];
       if (preview.hasAssetsSection) {
@@ -126,6 +149,12 @@ export function BackupModal({
       }
       if (preview.hasTargetsSection) {
         deletedExtras.push(`${result.deletedTargets} target lama dihapus`);
+      }
+      if (preview.hasDebtsSection) {
+        deletedExtras.push(`${result.deletedDebts} utang lama dihapus`);
+      }
+      if (preview.hasReceivablesSection) {
+        deletedExtras.push(`${result.deletedReceivables} piutang lama dihapus`);
       }
       const desc =
         importMode === 'replace'
@@ -177,7 +206,8 @@ export function BackupModal({
             <h3 className="text-sm font-semibold text-[#1f1718]">Simpan Salinan Data</h3>
             <p className="text-[13.5px] text-[#5c4f50] leading-relaxed">
               Unduh salinan seluruh transaksi Kas Keluarga, Kas Usaha ({transactions.length} baris),
-              Neraca Aset ({assets.length} aset), Target ({targets.length} target), dan pengaturan
+              Neraca Aset ({assets.length} aset), Target ({targets.length} target), Utang (
+              {debts.length} catatan), Piutang ({receivables.length} catatan), dan pengaturan
               persentase ({allocation.donatesPct}/{allocation.investsPct}/{allocation.wantsPct}/
               {allocation.needsPct}) ke perangkat Anda.
             </p>
@@ -247,15 +277,29 @@ export function BackupModal({
                       Target: <strong className="font-mono tabular-nums text-[#1f1718]">{preview.targetValidCount}</strong>
                     </span>
                   )}
+                  {preview.hasDebtsSection && (
+                    <span>
+                      Utang: <strong className="font-mono tabular-nums text-[#1f1718]">{preview.debtValidCount}</strong>
+                    </span>
+                  )}
+                  {preview.hasReceivablesSection && (
+                    <span>
+                      Piutang: <strong className="font-mono tabular-nums text-[#1f1718]">{preview.receivableValidCount}</strong>
+                    </span>
+                  )}
                   {(preview.skippedCount > 0 ||
                     preview.assetSkippedCount > 0 ||
-                    preview.targetSkippedCount > 0) && (
+                    preview.targetSkippedCount > 0 ||
+                    preview.debtSkippedCount > 0 ||
+                    preview.receivableSkippedCount > 0) && (
                     <span className="text-[#c81e1e]">
                       Dilewati:{' '}
                       <strong className="font-mono tabular-nums">
                         {preview.skippedCount +
                           preview.assetSkippedCount +
-                          preview.targetSkippedCount}
+                          preview.targetSkippedCount +
+                          preview.debtSkippedCount +
+                          preview.receivableSkippedCount}
                       </strong>
                     </span>
                   )}
@@ -280,7 +324,7 @@ export function BackupModal({
                       className="mt-1 accent-[#6b1122]"
                     />
                     <span>
-                      <strong>Gabungkan</strong> — Tambahkan transaksi dari file tanpa menghapus data saat ini.
+                      <strong>Gabungkan</strong> — Tambahkan catatan dari file tanpa menghapus data saat ini.
                     </span>
                   </label>
                   <label className="flex items-start gap-2 cursor-pointer text-[#4a3e3f]">
@@ -293,15 +337,23 @@ export function BackupModal({
                       className="mt-1 accent-[#c81e1e]"
                     />
                     <span>
-                      <strong>Ganti semua data</strong> — Hapus seluruh transaksi lama di akun ini
-                      {preview.hasAssetsSection && preview.hasTargetsSection
-                        ? ' (termasuk Neraca Aset dan Target)'
-                        : preview.hasAssetsSection
-                          ? ' (termasuk Neraca Aset; Target tetap aman karena tidak ada di file ini)'
-                          : preview.hasTargetsSection
-                            ? ' (termasuk Target; Neraca Aset tetap aman karena tidak ada di file ini)'
-                            : ' (Neraca Aset dan Target tetap aman karena tidak ada di file ini)'}{' '}
-                      lalu ganti dengan isi file.
+                      <strong>Ganti semua data</strong> —{' '}
+                      {(() => {
+                        const sections = [
+                          { label: 'Neraca Aset', included: preview.hasAssetsSection },
+                          { label: 'Target', included: preview.hasTargetsSection },
+                          { label: 'Utang', included: preview.hasDebtsSection },
+                          { label: 'Piutang', included: preview.hasReceivablesSection },
+                        ];
+                        const included = sections.filter((s) => s.included).map((s) => s.label);
+                        const missing = sections.filter((s) => !s.included).map((s) => s.label);
+                        const parts: string[] = [];
+                        if (included.length > 0) parts.push(`termasuk ${included.join(', ')}`);
+                        if (missing.length > 0) {
+                          parts.push(`${missing.join(', ')} tetap aman karena tidak ada di file ini`);
+                        }
+                        return `Hapus seluruh transaksi lama di akun ini (${parts.join('; ')}) lalu ganti dengan isi file.`;
+                      })()}
                     </span>
                   </label>
                 </div>
@@ -324,7 +376,9 @@ export function BackupModal({
                       isImporting ||
                       (preview.validCount === 0 &&
                         preview.assetValidCount === 0 &&
-                        preview.targetValidCount === 0)
+                        preview.targetValidCount === 0 &&
+                        preview.debtValidCount === 0 &&
+                        preview.receivableValidCount === 0)
                     }
                     className={`h-9 px-4 rounded-lg text-white text-[13px] font-semibold disabled:opacity-50 cursor-pointer ${
                       importMode === 'replace'

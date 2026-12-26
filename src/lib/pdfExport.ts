@@ -1,6 +1,14 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { AssetRecord, SheetMetadata, TargetRecord, TransactionWithBalance } from '../types/cashbook';
+import {
+  AssetRecord,
+  DebtRecord,
+  ReceivableRecord,
+  SETTLEMENT_STATUS_LABELS,
+  SheetMetadata,
+  TargetRecord,
+  TransactionWithBalance,
+} from '../types/cashbook';
 import {
   formatDateDisplay,
   formatRupiah,
@@ -596,6 +604,350 @@ export function generateTargetsPdf(targets: TargetRecord[]): string {
   }
 
   const fileName = `rekap-target-${getTodayLocalISO()}.pdf`;
+  doc.save(fileName);
+  return fileName;
+}
+
+export function generateDebtsPdf(debts: DebtRecord[]): string {
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const marginX = 14;
+  const activeDebts = debts.filter((item) => item.status === 'belum_lunas');
+  const paidCount = debts.length - activeDebts.length;
+  const totalActiveInstallment = activeDebts.reduce((sum, item) => sum + item.angsuranPerBulan, 0);
+  const totalAllInstallment = debts.reduce((sum, item) => sum + item.angsuranPerBulan, 0);
+
+  // Maroon accent bar with thin champagne gold rule
+  doc.setFillColor(88, 17, 30);
+  doc.rect(marginX, 11.5, pageWidth - marginX * 2, 1.5, 'F');
+  doc.setFillColor(201, 168, 106);
+  doc.rect(marginX, 13, pageWidth - marginX * 2, 0.6, 'F');
+
+  doc.setTextColor(31, 23, 24);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(15);
+  doc.text('Rekap Daftar Utang', marginX, 21.5);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.2);
+  doc.setTextColor(92, 79, 80);
+  doc.text(
+    `${debts.length} utang tercatat   |   ${activeDebts.length} belum lunas, ${paidCount} lunas`,
+    marginX,
+    27.5,
+  );
+
+  const printedAt = new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date());
+  doc.text(`Dicetak: ${printedAt}`, pageWidth - marginX, 27.5, {
+    align: 'right',
+  });
+
+  autoTable(doc, {
+    startY: 32,
+    margin: { left: marginX, right: marginX },
+    head: [['Angsuran / Bulan (Belum Lunas)', 'Belum Lunas', 'Lunas']],
+    body: [
+      [
+        formatRupiah(totalActiveInstallment),
+        `${activeDebts.length} utang`,
+        `${paidCount} utang`,
+      ],
+    ],
+    theme: 'grid',
+    styles: {
+      font: 'helvetica',
+      fontSize: 9.5,
+      cellPadding: 3.4,
+      lineColor: [231, 223, 216],
+      lineWidth: 0.25,
+      textColor: [31, 23, 24],
+      halign: 'right',
+    },
+    headStyles: {
+      fillColor: [244, 238, 233],
+      textColor: [92, 79, 80],
+      fontStyle: 'bold',
+      halign: 'right',
+    },
+    columnStyles: {
+      0: {
+        fontStyle: 'bold',
+        textColor: totalActiveInstallment > 0 ? [200, 30, 30] : [21, 128, 61],
+      },
+      1: { fontStyle: 'bold', textColor: [200, 30, 30] },
+      2: { fontStyle: 'bold', textColor: [21, 128, 61] },
+    },
+  });
+
+  const lastTable = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable;
+  const startY = (lastTable ? lastTable.finalY : 50) + 9;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(31, 23, 24);
+  doc.text('Daftar Utang', marginX, startY);
+
+  const bodyRows = debts.map((item) => [
+    item.namaUtang,
+    formatRupiah(item.angsuranPerBulan),
+    formatDateDisplay(item.tanggalJatuhTempo),
+    SETTLEMENT_STATUS_LABELS[item.status],
+  ]);
+
+  autoTable(doc, {
+    startY: startY + 3,
+    margin: { left: marginX, right: marginX, bottom: 16 },
+    head: [['Nama Utang / Pemberi', 'Angsuran / Bulan', 'Tanggal Jatuh Tempo', 'Status']],
+    body: bodyRows,
+    foot: [
+      [
+        `Total (${debts.length} utang)`,
+        formatRupiah(totalAllInstallment),
+        `Aktif: ${formatRupiah(totalActiveInstallment)}`,
+        `${activeDebts.length} belum lunas`,
+      ],
+    ],
+    showHead: 'everyPage',
+    showFoot: 'lastPage',
+    theme: 'grid',
+    styles: {
+      font: 'helvetica',
+      fontSize: 8.8,
+      cellPadding: 2.9,
+      lineColor: [231, 223, 216],
+      lineWidth: 0.2,
+      textColor: [31, 23, 24],
+      overflow: 'linebreak',
+    },
+    headStyles: {
+      fillColor: [244, 238, 233],
+      textColor: [92, 79, 80],
+      fontStyle: 'bold',
+      halign: 'left',
+    },
+    footStyles: {
+      fillColor: [244, 238, 233],
+      textColor: [31, 23, 24],
+      fontStyle: 'bold',
+      halign: 'left',
+    },
+    columnStyles: {
+      0: { halign: 'left', cellWidth: 74 },
+      1: { halign: 'right', fontStyle: 'bold', cellWidth: 40 },
+      2: { halign: 'left', cellWidth: 38 },
+      3: { halign: 'left' },
+    },
+    didParseCell(data) {
+      if ((data.section === 'head' || data.section === 'foot') && data.column.index === 1) {
+        data.cell.styles.halign = 'right';
+      }
+      if (data.section === 'body' && data.column.index === 3) {
+        const item = debts[data.row.index];
+        data.cell.styles.fontStyle = 'bold';
+        data.cell.styles.textColor =
+          item.status === 'lunas' ? [21, 128, 61] : [200, 30, 30];
+      }
+    },
+  });
+
+  const totalPages = doc.getNumberOfPages();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(122, 108, 109);
+  for (let p = 1; p <= totalPages; p += 1) {
+    doc.setPage(p);
+    doc.text('Buku Kas Usaha & Keluarga · Utang', marginX, pageHeight - 8);
+    doc.text(`Halaman ${p} dari ${totalPages}`, pageWidth - marginX, pageHeight - 8, {
+      align: 'right',
+    });
+  }
+
+  const fileName = `rekap-utang-${getTodayLocalISO()}.pdf`;
+  doc.save(fileName);
+  return fileName;
+}
+
+export function generateReceivablesPdf(receivables: ReceivableRecord[]): string {
+  const doc = new jsPDF({
+    orientation: 'landscape',
+    unit: 'mm',
+    format: 'a4',
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const marginX = 14;
+  const activeItems = receivables.filter((item) => item.status === 'belum_lunas');
+  const paidItems = receivables.filter((item) => item.status === 'lunas');
+  const totalUnpaid = activeItems.reduce((sum, item) => sum + item.jumlah, 0);
+  const totalPaid = paidItems.reduce((sum, item) => sum + item.jumlah, 0);
+  const totalAll = totalUnpaid + totalPaid;
+
+  // Maroon accent bar with thin champagne gold rule
+  doc.setFillColor(88, 17, 30);
+  doc.rect(marginX, 11.5, pageWidth - marginX * 2, 1.5, 'F');
+  doc.setFillColor(201, 168, 106);
+  doc.rect(marginX, 13, pageWidth - marginX * 2, 0.6, 'F');
+
+  doc.setTextColor(31, 23, 24);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(15);
+  doc.text('Rekap Daftar Piutang', marginX, 21.5);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.2);
+  doc.setTextColor(92, 79, 80);
+  doc.text(
+    `${receivables.length} piutang tercatat   |   ${activeItems.length} belum lunas, ${paidItems.length} lunas`,
+    marginX,
+    27.5,
+  );
+
+  const printedAt = new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date());
+  doc.text(`Dicetak: ${printedAt}`, pageWidth - marginX, 27.5, {
+    align: 'right',
+  });
+
+  autoTable(doc, {
+    startY: 32,
+    margin: { left: marginX, right: marginX },
+    head: [['Total Belum Lunas', 'Total Sudah Lunas', 'Total Keseluruhan']],
+    body: [[formatRupiah(totalUnpaid), formatRupiah(totalPaid), formatRupiah(totalAll)]],
+    theme: 'grid',
+    styles: {
+      font: 'helvetica',
+      fontSize: 9.5,
+      cellPadding: 3.4,
+      lineColor: [231, 223, 216],
+      lineWidth: 0.25,
+      textColor: [31, 23, 24],
+      halign: 'right',
+    },
+    headStyles: {
+      fillColor: [244, 238, 233],
+      textColor: [92, 79, 80],
+      fontStyle: 'bold',
+      halign: 'right',
+    },
+    columnStyles: {
+      0: { fontStyle: 'bold', textColor: totalUnpaid > 0 ? [200, 30, 30] : [21, 128, 61] },
+      1: { fontStyle: 'bold', textColor: [21, 128, 61] },
+      2: { fontStyle: 'bold' },
+    },
+  });
+
+  const lastTable = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable;
+  const startY = (lastTable ? lastTable.finalY : 50) + 9;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(31, 23, 24);
+  doc.text('Daftar Piutang', marginX, startY);
+
+  const bodyRows = receivables.map((item) => [
+    formatDateDisplay(item.tanggalPinjam),
+    item.namaPeminjam,
+    item.keperluan,
+    formatRupiah(item.jumlah),
+    item.rencanaBayar || '—',
+    SETTLEMENT_STATUS_LABELS[item.status],
+  ]);
+
+  autoTable(doc, {
+    startY: startY + 3,
+    margin: { left: marginX, right: marginX, bottom: 16 },
+    head: [['Tanggal Pinjam', 'Nama Peminjam', 'Keperluan', 'Jumlah', 'Rencana Bayar', 'Status']],
+    body: bodyRows,
+    foot: [
+      [
+        '',
+        `Total (${receivables.length} piutang)`,
+        `Belum lunas: ${formatRupiah(totalUnpaid)}`,
+        formatRupiah(totalAll),
+        '',
+        `${activeItems.length} belum lunas`,
+      ],
+    ],
+    showHead: 'everyPage',
+    showFoot: 'lastPage',
+    theme: 'grid',
+    styles: {
+      font: 'helvetica',
+      fontSize: 8.6,
+      cellPadding: 2.8,
+      lineColor: [231, 223, 216],
+      lineWidth: 0.2,
+      textColor: [31, 23, 24],
+      overflow: 'linebreak',
+    },
+    headStyles: {
+      fillColor: [244, 238, 233],
+      textColor: [92, 79, 80],
+      fontStyle: 'bold',
+      halign: 'left',
+    },
+    footStyles: {
+      fillColor: [244, 238, 233],
+      textColor: [31, 23, 24],
+      fontStyle: 'bold',
+      halign: 'left',
+    },
+    columnStyles: {
+      0: { halign: 'left', cellWidth: 30 },
+      1: { halign: 'left', cellWidth: 48 },
+      2: { halign: 'left', cellWidth: 68 },
+      3: { halign: 'right', fontStyle: 'bold', cellWidth: 38 },
+      4: { halign: 'left', cellWidth: 50 },
+      5: { halign: 'left' },
+    },
+    didParseCell(data) {
+      if ((data.section === 'head' || data.section === 'foot') && data.column.index === 3) {
+        data.cell.styles.halign = 'right';
+      }
+      if (data.section === 'body') {
+        const item = receivables[data.row.index];
+        if (data.column.index === 4 && !item.rencanaBayar) {
+          data.cell.styles.textColor = [156, 142, 143];
+        } else if (data.column.index === 5) {
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.textColor =
+            item.status === 'lunas' ? [21, 128, 61] : [200, 30, 30];
+        }
+      }
+    },
+  });
+
+  const totalPages = doc.getNumberOfPages();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(122, 108, 109);
+  for (let p = 1; p <= totalPages; p += 1) {
+    doc.setPage(p);
+    doc.text('Buku Kas Usaha & Keluarga · Piutang', marginX, pageHeight - 8);
+    doc.text(`Halaman ${p} dari ${totalPages}`, pageWidth - marginX, pageHeight - 8, {
+      align: 'right',
+    });
+  }
+
+  const fileName = `rekap-piutang-${getTodayLocalISO()}.pdf`;
   doc.save(fileName);
   return fileName;
 }

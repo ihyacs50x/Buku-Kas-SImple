@@ -262,6 +262,130 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "Debt": {
+      "title": "Debt",
+      "description": "Catatan utang / angsuran bulanan milik satu pengguna pada tab Utang.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik catatan utang.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "namaUtang": {
+          "type": "string",
+          "description": "Nama utang atau pemberi pinjaman (1-120 karakter).",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "angsuranPerBulan": {
+          "type": "number",
+          "description": "Nominal angsuran per bulan dalam Rupiah (>= 0)."
+        },
+        "tanggalJatuhTempo": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Tanggal jatuh tempo penuh dalam format YYYY-MM-DD."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["belum_lunas", "lunas"],
+          "description": "Status pelunasan utang."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat utang dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat utang terakhir diubah."
+        }
+      },
+      "required": [
+        "ownerId",
+        "namaUtang",
+        "angsuranPerBulan",
+        "tanggalJatuhTempo",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Receivable": {
+      "title": "Receivable",
+      "description": "Catatan piutang (uang yang dipinjam pihak lain) milik satu pengguna pada tab Piutang.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik catatan piutang.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tanggalPinjam": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Tanggal peminjaman dalam format YYYY-MM-DD."
+        },
+        "namaPeminjam": {
+          "type": "string",
+          "description": "Nama peminjam (1-120 karakter).",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "keperluan": {
+          "type": "string",
+          "description": "Keperluan peminjaman (1-200 karakter).",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "jumlah": {
+          "type": "number",
+          "description": "Jumlah piutang dalam Rupiah (>= 0)."
+        },
+        "rencanaBayar": {
+          "type": "string",
+          "description": "Rencana pembayaran teks bebas (0-120 karakter).",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["belum_lunas", "lunas"],
+          "description": "Status pelunasan piutang."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat piutang dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat piutang terakhir diubah."
+        }
+      },
+      "required": [
+        "ownerId",
+        "tanggalPinjam",
+        "namaPeminjam",
+        "keperluan",
+        "jumlah",
+        "rencanaBayar",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -284,6 +408,14 @@
     "/users/{userId}/targets/{targetId}": {
       "schema": { "$ref": "#/entities/Target" },
       "description": "Subkoleksi seluruh catatan target keuangan milik pengguna."
+    },
+    "/users/{userId}/debts/{debtId}": {
+      "schema": { "$ref": "#/entities/Debt" },
+      "description": "Subkoleksi seluruh catatan utang dan angsuran bulanan milik pengguna."
+    },
+    "/users/{userId}/receivables/{receivableId}": {
+      "schema": { "$ref": "#/entities/Receivable" },
+      "description": "Subkoleksi seluruh catatan piutang milik pengguna."
     }
   }
 }
