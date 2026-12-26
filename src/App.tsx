@@ -857,7 +857,61 @@ export default function App() {
         </div>
       </header>
 
-      <main className="w-full max-w-[1040px] mx-auto px-4 sm:px-6 pt-5 pb-14 flex flex-col gap-5">
+      {/* Sticky segmented tabs: Kas Keluarga | Kas Usaha | Neraca Aset | Target | Utang | Piutang */}
+      <div className="sticky top-0 z-30 w-full bg-[#faf7f5]/95 backdrop-blur-sm border-b border-[#e7dfd8]">
+        <div className="max-w-[1040px] mx-auto px-4 sm:px-6 py-2.5 sm:py-3">
+          <nav
+            role="tablist"
+            aria-label="Pilih Buku Kas, Neraca Aset, Target, Utang, dan Piutang"
+            className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-1 sm:gap-1.5 p-1 sm:p-1.5 bg-[#f2ebe5] border border-[#e7dfd8] rounded-[10px] shadow-xs"
+          >
+            {(
+              [
+                { key: 'kasKeluarga', id: 'tabKeluarga', label: 'Kas Keluarga' },
+                { key: 'kasUsaha', id: 'tabUsaha', label: 'Kas Usaha' },
+                { key: 'neracaAset', id: 'tabNeracaAset', label: 'Neraca Aset' },
+                { key: 'target', id: 'tabTarget', label: 'Target' },
+                { key: 'utang', id: 'tabUtang', label: 'Utang' },
+                { key: 'piutang', id: 'tabPiutang', label: 'Piutang' },
+              ] as const
+            ).map((tab, idx, arr) => {
+              const selected = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  ref={(el) => {
+                    tabRefs.current[tab.key] = el;
+                  }}
+                  id={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-controls="workspacePanel"
+                  onClick={() => setActiveTab(tab.key)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                      e.preventDefault();
+                      const dir = e.key === 'ArrowRight' ? 1 : -1;
+                      const nextKey = arr[(idx + dir + arr.length) % arr.length].key;
+                      setActiveTab(nextKey);
+                      tabRefs.current[nextKey]?.focus();
+                    }
+                  }}
+                  className={`h-11 sm:h-[42px] px-2 sm:px-3 rounded-[7px] border text-[13px] sm:text-sm font-semibold whitespace-nowrap inline-flex items-center justify-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/25 min-w-0 ${
+                    selected
+                      ? 'bg-white text-[#58111e] border-[#dfd4cb] shadow-xs'
+                      : 'bg-transparent text-[#5c4f50] border-transparent hover:text-[#1f1718]'
+                  }`}
+                >
+                  <span className="truncate">{tab.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+      </div>
+
+      <main className="w-full max-w-[1040px] mx-auto px-4 sm:px-6 pt-4 sm:pt-5 pb-14 flex flex-col gap-5">
         {syncError && (
           <div
             role="alert"
@@ -866,56 +920,6 @@ export default function App() {
             {syncError}
           </div>
         )}
-
-        {/* Segmented tabs: Kas Keluarga | Kas Usaha | Neraca Aset | Target | Utang | Piutang */}
-        <nav
-          role="tablist"
-          aria-label="Pilih Buku Kas, Neraca Aset, Target, Utang, dan Piutang"
-          className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-1 sm:gap-1.5 p-1 sm:p-1.5 bg-[#f2ebe5] border border-[#e7dfd8] rounded-[10px]"
-        >
-          {(
-            [
-              { key: 'kasKeluarga', id: 'tabKeluarga', label: 'Kas Keluarga' },
-              { key: 'kasUsaha', id: 'tabUsaha', label: 'Kas Usaha' },
-              { key: 'neracaAset', id: 'tabNeracaAset', label: 'Neraca Aset' },
-              { key: 'target', id: 'tabTarget', label: 'Target' },
-              { key: 'utang', id: 'tabUtang', label: 'Utang' },
-              { key: 'piutang', id: 'tabPiutang', label: 'Piutang' },
-            ] as const
-          ).map((tab, idx, arr) => {
-            const selected = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                ref={(el) => {
-                  tabRefs.current[tab.key] = el;
-                }}
-                id={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                aria-controls="workspacePanel"
-                onClick={() => setActiveTab(tab.key)}
-                onKeyDown={(e) => {
-                  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-                    e.preventDefault();
-                    const dir = e.key === 'ArrowRight' ? 1 : -1;
-                    const nextKey = arr[(idx + dir + arr.length) % arr.length].key;
-                    setActiveTab(nextKey);
-                    tabRefs.current[nextKey]?.focus();
-                  }
-                }}
-                className={`h-11 sm:h-[42px] px-2 sm:px-3 rounded-[7px] border text-[13px] sm:text-sm font-semibold whitespace-nowrap inline-flex items-center justify-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/25 min-w-0 ${
-                  selected
-                    ? 'bg-white text-[#58111e] border-[#dfd4cb] shadow-xs'
-                    : 'bg-transparent text-[#5c4f50] border-transparent hover:text-[#1f1718]'
-                }`}
-              >
-                <span className="truncate">{tab.label}</span>
-              </button>
-            );
-          })}
-        </nav>
 
         <div
           id="workspacePanel"
