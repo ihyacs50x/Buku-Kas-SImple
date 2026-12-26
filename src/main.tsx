@@ -8,3 +8,13 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </ErrorBoundary>,
 );
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register('/Buku-Kas-SImple/sw.js', { scope: '/Buku-Kas-SImple/' })
+      .catch(() => {
+        // Ignore registration errors when hosted under a different subpath
+      });
+  });
+}

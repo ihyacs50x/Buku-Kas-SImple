@@ -95,6 +95,7 @@ import { DebtDeleteConfirmModal } from './components/DebtDeleteConfirmModal';
 import { ReceivablePanel } from './components/ReceivablePanel';
 import { ReceivableEditModal } from './components/ReceivableEditModal';
 import { ReceivableDeleteConfirmModal } from './components/ReceivableDeleteConfirmModal';
+import { PWAInstallButton } from './components/PWAInstallButton';
 
 const TRANSACTIONS_LIMIT = 1500;
 const ASSETS_LIMIT = 1000;
@@ -797,13 +798,14 @@ export default function App() {
             Buku Kas Usaha &amp; Keluarga
           </h1>
 
-          <div className="flex items-center gap-3 sm:gap-5 shrink-0 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3.5 shrink-0 min-w-0">
             <span
               className="hidden md:inline text-sm text-[#f3e9df] truncate max-w-[240px]"
               title={displayName}
             >
               {displayName}
             </span>
+            <PWAInstallButton />
             <button
               type="button"
               onClick={handleSignOut}

@@ -1,0 +1,35 @@
+{
+  "id": "/Buku-Kas-SImple/",
+  "name": "Buku Kas Usaha & Keluarga",
+  "short_name": "Buku Kas",
+  "description": "Aplikasi pencatatan Kas Keluarga, Kas Usaha, Neraca Aset, Target, Utang, dan Piutang dengan sinkronisasi cloud aman dan rekap PDF.",
+  "lang": "id",
+  "dir": "ltr",
+  "start_url": "/Buku-Kas-SImple/",
+  "scope": "/Buku-Kas-SImple/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#faf7f5",
+  "theme_color": "#58111e",
+  "categories": ["finance", "business", "productivity"],
+  "icons": [
+    {
+      "src": "/Buku-Kas-SImple/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/Buku-Kas-SImple/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/Buku-Kas-SImple/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
