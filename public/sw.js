@@ -1,4 +1,4 @@
-const CACHE_NAME = 'buku-kas-pwa-v1';
+const CACHE_NAME = 'buku-kas-pwa-v2';
 const BASE_PATH = '/Buku-Kas-SImple/';
 
 const PRECACHE_URLS = [
