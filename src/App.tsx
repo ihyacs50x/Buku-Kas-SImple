@@ -14,7 +14,7 @@ import {
   Timestamp,
   where,
 } from 'firebase/firestore';
-import { LogOut } from 'lucide-react';
+import { Eye, EyeOff, LogOut } from 'lucide-react';
 import {
   AllocationRatios,
   AssetInput,
@@ -138,6 +138,25 @@ export default function App() {
   const [isLoadingDebts, setIsLoadingDebts] = useState(false);
   const [isLoadingReceivables, setIsLoadingReceivables] = useState(false);
   const [syncError, setSyncError] = useState('');
+  const [hideTotalWealth, setHideTotalWealth] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('buku_kas_hide_total_wealth') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleHideTotalWealth = () => {
+    setHideTotalWealth((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('buku_kas_hide_total_wealth', next ? '1' : '0');
+      } catch {
+        // Ignore storage errors in restricted contexts
+      }
+      return next;
+    });
+  };
 
   const [showAllocationModal, setShowAllocationModal] = useState(false);
   const [showBackupModal, setShowBackupModal] = useState(false);
@@ -529,6 +548,26 @@ export default function App() {
     () => computeWalletBalances(kasKeluargaRaw),
     [kasKeluargaRaw],
   );
+
+  const wealthSummary = useMemo(() => {
+    const usahaSaldo = kasUsahaRaw.reduce((sum, tx) => sum + (tx.masuk - tx.keluar), 0);
+    const asetTotal = assets.reduce((sum, item) => sum + item.nilaiPokok, 0);
+    const piutangBelumLunas = receivables.reduce(
+      (sum, item) => (item.status === 'belum_lunas' ? sum + item.jumlah : sum),
+      0,
+    );
+    const totalKekayaan =
+      walletBalances.bankSaldo + walletBalances.cashSaldo + usahaSaldo + asetTotal;
+
+    return {
+      bankSaldo: walletBalances.bankSaldo,
+      cashSaldo: walletBalances.cashSaldo,
+      usahaSaldo,
+      asetTotal,
+      piutangBelumLunas,
+      totalKekayaan,
+    };
+  }, [kasUsahaRaw, assets, receivables, walletBalances]);
 
   const meta = SHEET_META[activeSheet];
   const currentSaldo = activeRows.length > 0 ? activeRows[activeRows.length - 1].saldo : 0;
@@ -938,60 +977,171 @@ export default function App() {
           <>
         {/* Active Balance Panel */}
         {activeSheet === 'kasKeluarga' ? (
-          <section
-            aria-label="Ringkasan Saldo Keluarga"
-            className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4"
-          >
-            <div className="bg-white border border-[#e7dfd8] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5.5 flex items-end justify-between gap-4 flex-wrap">
-              <div className="flex flex-col gap-1.5 min-w-0">
-                <span className="text-[13px] font-medium text-[#7a6c6d]">
-                  Saldo Bank Keluarga
-                </span>
-                {isLoadingData || (!profileReady && !syncError) ? (
-                  <div className="skeleton-bar h-9 w-44 max-w-full rounded-md" />
-                ) : (
-                  <div
-                    aria-live="polite"
-                    className={`font-mono tabular-nums text-[clamp(24px,3vw,32px)] font-semibold tracking-tight leading-tight break-words ${
-                      walletBalances.bankSaldo < 0 ? 'text-[#c81e1e]' : 'text-[#1f1718]'
-                    }`}
-                  >
-                    {formatRupiah(walletBalances.bankSaldo)}
-                  </div>
-                )}
-              </div>
-              <span className="text-[13px] text-[#7a6c6d] whitespace-nowrap tabular-nums">
-                {isLoadingData || (!profileReady && !syncError)
-                  ? 'Memuat...'
-                  : `${walletBalances.bankCount} transaksi`}
-              </span>
-            </div>
+          <div className="flex flex-col gap-3.5 sm:gap-4">
+            {/* Total Keseluruhan Kekayaan (hideable) */}
+            <section
+              aria-label="Total Keseluruhan Kekayaan"
+              className="bg-[#58111e] border border-[#430c16] border-t-2 border-t-[#c9a86a] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5 text-white flex flex-col gap-3"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-col gap-1.5 min-w-0">
+                  <span className="text-[13px] font-medium text-[#ead8b6]">
+                    Total Keseluruhan Kekayaan
+                  </span>
+                  {isLoadingData || isLoadingAssets || (!profileReady && !syncError) ? (
+                    <div className="h-9 w-56 max-w-full rounded-md bg-white/15 animate-pulse" />
+                  ) : (
+                    <div
+                      aria-live="polite"
+                      className={`font-mono tabular-nums text-[clamp(26px,3.6vw,36px)] font-semibold tracking-tight leading-tight break-words ${
+                        !hideTotalWealth && wealthSummary.totalKekayaan < 0
+                          ? 'text-[#fecaca]'
+                          : 'text-white'
+                      }`}
+                    >
+                      {hideTotalWealth
+                        ? 'Rp ••••••••'
+                        : formatRupiah(wealthSummary.totalKekayaan)}
+                    </div>
+                  )}
+                </div>
 
-            <div className="bg-white border border-[#e7dfd8] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5.5 flex items-end justify-between gap-4 flex-wrap">
-              <div className="flex flex-col gap-1.5 min-w-0">
-                <span className="text-[13px] font-medium text-[#7a6c6d]">
-                  Saldo Cash Keluarga
-                </span>
-                {isLoadingData || (!profileReady && !syncError) ? (
-                  <div className="skeleton-bar h-9 w-44 max-w-full rounded-md" />
-                ) : (
-                  <div
-                    aria-live="polite"
-                    className={`font-mono tabular-nums text-[clamp(24px,3vw,32px)] font-semibold tracking-tight leading-tight break-words ${
-                      walletBalances.cashSaldo < 0 ? 'text-[#c81e1e]' : 'text-[#1f1718]'
-                    }`}
-                  >
-                    {formatRupiah(walletBalances.cashSaldo)}
-                  </div>
-                )}
+                <button
+                  type="button"
+                  onClick={toggleHideTotalWealth}
+                  aria-pressed={hideTotalWealth}
+                  aria-label={
+                    hideTotalWealth
+                      ? 'Tampilkan total kekayaan'
+                      : 'Sembunyikan total kekayaan'
+                  }
+                  title={hideTotalWealth ? 'Tampilkan nominal' : 'Sembunyikan nominal'}
+                  className="h-9 px-2.5 sm:px-3 rounded-lg border border-[#c9a86a]/45 bg-white/10 text-[#f6ead3] text-[12.5px] font-medium hover:bg-white/20 hover:border-[#c9a86a] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#c9a86a]/50"
+                >
+                  {hideTotalWealth ? (
+                    <>
+                      <Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span className="hidden sm:inline">Tampilkan</span>
+                    </>
+                  ) : (
+                    <>
+                      <EyeOff className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span className="hidden sm:inline">Sembunyikan</span>
+                    </>
+                  )}
+                </button>
               </div>
-              <span className="text-[13px] text-[#7a6c6d] whitespace-nowrap tabular-nums">
-                {isLoadingData || (!profileReady && !syncError)
-                  ? 'Memuat...'
-                  : `${walletBalances.cashCount} transaksi`}
-              </span>
-            </div>
-          </section>
+
+              {!(isLoadingData || isLoadingAssets || (!profileReady && !syncError)) && (
+                <div className="pt-2.5 border-t border-white/15 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-[#f0e4e6]">
+                  <span>
+                    Bank{' '}
+                    <span className="font-mono tabular-nums text-white font-medium">
+                      {hideTotalWealth ? '••••' : formatRupiah(wealthSummary.bankSaldo)}
+                    </span>
+                  </span>
+                  <span aria-hidden="true" className="text-[#c9a86a]/70">
+                    ·
+                  </span>
+                  <span>
+                    Cash{' '}
+                    <span className="font-mono tabular-nums text-white font-medium">
+                      {hideTotalWealth ? '••••' : formatRupiah(wealthSummary.cashSaldo)}
+                    </span>
+                  </span>
+                  <span aria-hidden="true" className="text-[#c9a86a]/70">
+                    ·
+                  </span>
+                  <span>
+                    Usaha{' '}
+                    <span className="font-mono tabular-nums text-white font-medium">
+                      {hideTotalWealth ? '••••' : formatRupiah(wealthSummary.usahaSaldo)}
+                    </span>
+                  </span>
+                  <span aria-hidden="true" className="text-[#c9a86a]/70">
+                    ·
+                  </span>
+                  <span>
+                    Aset{' '}
+                    <span className="font-mono tabular-nums text-white font-medium">
+                      {hideTotalWealth ? '••••' : formatRupiah(wealthSummary.asetTotal)}
+                    </span>
+                  </span>
+                  {wealthSummary.piutangBelumLunas > 0 && (
+                    <>
+                      <span aria-hidden="true" className="text-[#c9a86a]/70">
+                        ·
+                      </span>
+                      <span className="text-[#ead8b6]">
+                        Piutang belum lunas{' '}
+                        <span className="font-mono tabular-nums font-medium">
+                          {hideTotalWealth
+                            ? '••••'
+                            : formatRupiah(wealthSummary.piutangBelumLunas)}
+                        </span>{' '}
+                        (terpisah)
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
+            </section>
+
+            <section
+              aria-label="Ringkasan Saldo Keluarga"
+              className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4"
+            >
+              <div className="bg-white border border-[#e7dfd8] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5.5 flex items-end justify-between gap-4 flex-wrap">
+                <div className="flex flex-col gap-1.5 min-w-0">
+                  <span className="text-[13px] font-medium text-[#7a6c6d]">
+                    Saldo Bank Keluarga
+                  </span>
+                  {isLoadingData || (!profileReady && !syncError) ? (
+                    <div className="skeleton-bar h-9 w-44 max-w-full rounded-md" />
+                  ) : (
+                    <div
+                      aria-live="polite"
+                      className={`font-mono tabular-nums text-[clamp(24px,3vw,32px)] font-semibold tracking-tight leading-tight break-words ${
+                        walletBalances.bankSaldo < 0 ? 'text-[#c81e1e]' : 'text-[#1f1718]'
+                      }`}
+                    >
+                      {formatRupiah(walletBalances.bankSaldo)}
+                    </div>
+                  )}
+                </div>
+                <span className="text-[13px] text-[#7a6c6d] whitespace-nowrap tabular-nums">
+                  {isLoadingData || (!profileReady && !syncError)
+                    ? 'Memuat...'
+                    : `${walletBalances.bankCount} transaksi`}
+                </span>
+              </div>
+
+              <div className="bg-white border border-[#e7dfd8] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5.5 flex items-end justify-between gap-4 flex-wrap">
+                <div className="flex flex-col gap-1.5 min-w-0">
+                  <span className="text-[13px] font-medium text-[#7a6c6d]">
+                    Saldo Cash Keluarga
+                  </span>
+                  {isLoadingData || (!profileReady && !syncError) ? (
+                    <div className="skeleton-bar h-9 w-44 max-w-full rounded-md" />
+                  ) : (
+                    <div
+                      aria-live="polite"
+                      className={`font-mono tabular-nums text-[clamp(24px,3vw,32px)] font-semibold tracking-tight leading-tight break-words ${
+                        walletBalances.cashSaldo < 0 ? 'text-[#c81e1e]' : 'text-[#1f1718]'
+                      }`}
+                    >
+                      {formatRupiah(walletBalances.cashSaldo)}
+                    </div>
+                  )}
+                </div>
+                <span className="text-[13px] text-[#7a6c6d] whitespace-nowrap tabular-nums">
+                  {isLoadingData || (!profileReady && !syncError)
+                    ? 'Memuat...'
+                    : `${walletBalances.cashCount} transaksi`}
+                </span>
+              </div>
+            </section>
+          </div>
         ) : (
           <section
             aria-label="Ringkasan Saldo"
