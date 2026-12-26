@@ -35,6 +35,14 @@ service cloud.firestore {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
+    function isValidDate(val) {
+      return isValidString(val, 10, 10) && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidOptionalDate(val) {
+      return val == null || isValidDate(val);
+    }
+
     function isValidPct(val) {
       return val is int && val >= 0 && val <= 100;
     }
@@ -84,8 +92,7 @@ service cloud.firestore {
         && data.ownerId == request.auth.uid
         && data.ownerId == userId
         && data.sheet in ['kasKeluarga', 'kasUsaha']
-        && isValidString(data.tanggal, 10, 10)
-        && data.tanggal.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && isValidDate(data.tanggal)
         && isValidString(data.keterangan, 1, 240)
         && isValidCategory(data.category)
         && isValidWallet(data.wallet)
@@ -95,6 +102,21 @@ service cloud.firestore {
         && (data.sheet != 'kasUsaha' || (data.category == null && data.wallet == null))
         && (data.sheet != 'kasKeluarga' || data.wallet in ['bank', 'cash'])
         && (!(data.sheet == 'kasKeluarga' && data.keluar > 0) || data.category in ['donates', 'invests', 'wants', 'needs'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAsset(data, userId) {
+      return data.keys().hasAll(['ownerId', 'jenisAset', 'lokasiProduk', 'nilaiPokok', 'tanggalBeli', 'tanggalJatuhTempo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'jenisAset', 'lokasiProduk', 'nilaiPokok', 'tanggalBeli', 'tanggalJatuhTempo', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidString(data.jenisAset, 1, 80)
+        && isValidString(data.lokasiProduk, 1, 160)
+        && isValidAmount(data.nilaiPokok)
+        && isValidDate(data.tanggalBeli)
+        && isValidOptionalDate(data.tanggalJatuhTempo)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -172,6 +194,33 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly(['sheet', 'tanggal', 'keterangan', 'category', 'wallet', 'masuk', 'keluar', 'updatedAt']);
 
         allow delete: if isVerified() && isValidId(userId) && isValidId(txId) && isOwner(userId);
+      }
+
+      // Subcollection: /users/{userId}/assets/{assetId}
+      match /assets/{assetId} {
+        allow get: if isVerified() && isValidId(userId) && isValidId(assetId) && isOwner(userId);
+        allow list: if isVerified() && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(assetId)
+          && isOwner(userId)
+          && isValidAsset(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(assetId)
+          && isOwner(userId)
+          && isValidAsset(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['jenisAset', 'lokasiProduk', 'nilaiPokok', 'tanggalBeli', 'tanggalJatuhTempo', 'updatedAt']);
+
+        allow delete: if isVerified() && isValidId(userId) && isValidId(assetId) && isOwner(userId);
       }
     }
   }

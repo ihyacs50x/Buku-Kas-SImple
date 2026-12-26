@@ -17,6 +17,8 @@ import {
 import { LogOut } from 'lucide-react';
 import {
   AllocationRatios,
+  AssetInput,
+  AssetRecord,
   BackupPayloadV1,
   DEFAULT_ALLOCATION,
   SHEET_META,
@@ -24,6 +26,7 @@ import {
   TransactionInput,
   TransactionRecord,
   TransactionWithBalance,
+  WorkspaceTabKey,
 } from './types/cashbook';
 import {
   auth,
@@ -35,11 +38,14 @@ import {
   testConnection,
 } from './lib/firebase';
 import {
+  createAsset,
   createTransactionsBatch,
+  deleteAsset,
   deleteTransaction,
   ensureUserProfile,
   importBackupBatch,
   saveAllocationSettings,
+  updateAsset,
   updateTransaction,
 } from './lib/cashbookService';
 import {
@@ -58,8 +64,12 @@ import { AllocationModal } from './components/AllocationModal';
 import { TransactionModal } from './components/TransactionModal';
 import { DeleteConfirmModal } from './components/DeleteConfirmModal';
 import { BackupModal } from './components/BackupModal';
+import { AssetPanel } from './components/AssetPanel';
+import { AssetEditModal } from './components/AssetEditModal';
+import { AssetDeleteConfirmModal } from './components/AssetDeleteConfirmModal';
 
 const TRANSACTIONS_LIMIT = 1500;
+const ASSETS_LIMIT = 1000;
 
 function toMillis(val: unknown): number {
   if (val instanceof Timestamp) return val.toMillis();
@@ -74,20 +84,26 @@ export default function App() {
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [authError, setAuthError] = useState('');
 
-  const [activeSheet, setActiveSheet] = useState<SheetKey>('kasKeluarga');
-  const tabRefs = useRef<Record<SheetKey, HTMLButtonElement | null>>({
+  const [activeTab, setActiveTab] = useState<WorkspaceTabKey>('kasKeluarga');
+  const activeSheet: SheetKey = activeTab === 'kasUsaha' ? 'kasUsaha' : 'kasKeluarga';
+  const tabRefs = useRef<Record<WorkspaceTabKey, HTMLButtonElement | null>>({
     kasKeluarga: null,
     kasUsaha: null,
+    neracaAset: null,
   });
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
+  const [assets, setAssets] = useState<AssetRecord[]>([]);
   const [allocation, setAllocation] = useState<AllocationRatios>(DEFAULT_ALLOCATION);
   const [isLoadingData, setIsLoadingData] = useState(false);
+  const [isLoadingAssets, setIsLoadingAssets] = useState(false);
   const [syncError, setSyncError] = useState('');
 
   const [showAllocationModal, setShowAllocationModal] = useState(false);
   const [showBackupModal, setShowBackupModal] = useState(false);
   const [editingTx, setEditingTx] = useState<TransactionWithBalance | null>(null);
   const [deletingTx, setDeletingTx] = useState<TransactionWithBalance | null>(null);
+  const [editingAsset, setEditingAsset] = useState<AssetRecord | null>(null);
+  const [deletingAsset, setDeletingAsset] = useState<AssetRecord | null>(null);
   const [toast, setToast] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
@@ -108,6 +124,7 @@ export default function App() {
       if (!nextUser) {
         setProfileReady(false);
         setTransactions([]);
+        setAssets([]);
         setAllocation(DEFAULT_ALLOCATION);
         setSyncError('');
       }
@@ -141,6 +158,7 @@ export default function App() {
   useEffect(() => {
     if (!authReady || !uid || !profileReady) return;
     setIsLoadingData(true);
+    setIsLoadingAssets(true);
     setSyncError('');
 
     const txPath = `users/${uid}/transactions`;
@@ -222,9 +240,51 @@ export default function App() {
       },
     );
 
+    const assetPath = `users/${uid}/assets`;
+    const assetQuery = query(
+      collection(db, 'users', uid, 'assets'),
+      where('ownerId', '==', uid),
+      limit(ASSETS_LIMIT),
+    );
+    const unsubAssets = onSnapshot(
+      assetQuery,
+      (snapshot) => {
+        const list: AssetRecord[] = [];
+        for (const docSnap of snapshot.docs) {
+          const d = docSnap.data();
+          list.push({
+            id: docSnap.id,
+            ownerId: String(d.ownerId || uid),
+            jenisAset: String(d.jenisAset || ''),
+            lokasiProduk: String(d.lokasiProduk || ''),
+            nilaiPokok: Number(d.nilaiPokok) || 0,
+            tanggalBeli: String(d.tanggalBeli || ''),
+            tanggalJatuhTempo:
+              typeof d.tanggalJatuhTempo === 'string' && d.tanggalJatuhTempo.trim()
+                ? d.tanggalJatuhTempo.trim()
+                : null,
+            createdAtMs: toMillis(d.createdAt),
+            updatedAtMs: toMillis(d.updatedAt),
+          });
+        }
+        setAssets(list);
+        setIsLoadingAssets(false);
+      },
+      (error) => {
+        setIsLoadingAssets(false);
+        setSyncError(getFriendlyFirestoreMessage(error));
+        try {
+          handleFirestoreError(error, OperationType.LIST, assetPath);
+        } catch {
+          // already logged cleanly
+        }
+      },
+    );
+
     return () => {
       unsubTx();
       unsubAlloc();
+      unsubAssets();
     };
   }, [authReady, uid, profileReady]);
 
@@ -352,6 +412,38 @@ export default function App() {
     }
   };
 
+  const handleSaveAsset = async (input: AssetInput) => {
+    if (!uid) throw new Error('Sesi login tidak ditemukan.');
+    if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
+    try {
+      await createAsset(uid, input);
+      showToast('Aset berhasil ditambahkan ke Neraca Aset.');
+    } catch (err) {
+      throw new Error(getFriendlyFirestoreMessage(err));
+    }
+  };
+
+  const handleUpdateAsset = async (assetId: string, input: AssetInput) => {
+    if (!uid) throw new Error('Sesi login tidak ditemukan.');
+    if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
+    try {
+      await updateAsset(uid, assetId, input);
+      showToast('Perubahan data aset berhasil disimpan.');
+    } catch (err) {
+      throw new Error(getFriendlyFirestoreMessage(err));
+    }
+  };
+
+  const handleDeleteAsset = async (asset: AssetRecord) => {
+    if (!uid) throw new Error('Sesi login tidak ditemukan.');
+    try {
+      await deleteAsset(uid, asset.id);
+      showToast('Data aset berhasil dihapus.');
+    } catch (err) {
+      throw new Error(getFriendlyFirestoreMessage(err));
+    }
+  };
+
   const handleImportBackup = async (
     payload: BackupPayloadV1,
     mode: 'merge' | 'replace',
@@ -360,7 +452,11 @@ export default function App() {
     if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
     try {
       const result = await importBackupBatch(uid, payload, mode);
-      showToast(`${result.imported} transaksi berhasil diimpor.`);
+      showToast(
+        result.importedAssets > 0
+          ? `${result.imported} transaksi dan ${result.importedAssets} aset berhasil diimpor.`
+          : `${result.imported} transaksi berhasil diimpor.`,
+      );
       return result;
     } catch (err) {
       throw new Error(getFriendlyFirestoreMessage(err));
@@ -425,42 +521,48 @@ export default function App() {
           </div>
         )}
 
-        {/* Segmented tabs: Kas Keluarga | Kas Usaha */}
+        {/* Segmented tabs: Kas Keluarga | Kas Usaha | Neraca Aset */}
         <nav
           role="tablist"
-          aria-label="Pilih Buku Kas"
-          className="grid grid-cols-2 gap-1.5 p-1.5 bg-[#f2ebe5] border border-[#e7dfd8] rounded-[10px]"
+          aria-label="Pilih Buku Kas dan Neraca Aset"
+          className="grid grid-cols-3 gap-1 sm:gap-1.5 p-1 sm:p-1.5 bg-[#f2ebe5] border border-[#e7dfd8] rounded-[10px]"
         >
-          {(['kasKeluarga', 'kasUsaha'] as const).map((key, idx, arr) => {
-            const selected = activeSheet === key;
-            const tabId = key === 'kasKeluarga' ? 'tabKeluarga' : 'tabUsaha';
+          {(
+            [
+              { key: 'kasKeluarga', id: 'tabKeluarga', label: 'Kas Keluarga' },
+              { key: 'kasUsaha', id: 'tabUsaha', label: 'Kas Usaha' },
+              { key: 'neracaAset', id: 'tabNeracaAset', label: 'Neraca Aset' },
+            ] as const
+          ).map((tab, idx, arr) => {
+            const selected = activeTab === tab.key;
             return (
               <button
-                key={key}
+                key={tab.key}
                 ref={(el) => {
-                  tabRefs.current[key] = el;
+                  tabRefs.current[tab.key] = el;
                 }}
-                id={tabId}
+                id={tab.id}
                 type="button"
                 role="tab"
                 aria-selected={selected}
                 aria-controls="workspacePanel"
-                onClick={() => setActiveSheet(key)}
+                onClick={() => setActiveTab(tab.key)}
                 onKeyDown={(e) => {
                   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
                     e.preventDefault();
-                    const nextKey = arr[idx === 0 ? 1 : 0];
-                    setActiveSheet(nextKey);
+                    const dir = e.key === 'ArrowRight' ? 1 : -1;
+                    const nextKey = arr[(idx + dir + arr.length) % arr.length].key;
+                    setActiveTab(nextKey);
                     tabRefs.current[nextKey]?.focus();
                   }
                 }}
-                className={`h-11 sm:h-[42px] px-4 rounded-[7px] border text-[13.5px] sm:text-sm font-semibold whitespace-nowrap inline-flex items-center justify-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/25 ${
+                className={`h-11 sm:h-[42px] px-1.5 sm:px-4 rounded-[7px] border text-[12px] sm:text-sm font-semibold whitespace-nowrap inline-flex items-center justify-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/25 min-w-0 ${
                   selected
                     ? 'bg-white text-[#58111e] border-[#dfd4cb] shadow-xs'
                     : 'bg-transparent text-[#5c4f50] border-transparent hover:text-[#1f1718]'
                 }`}
               >
-                {SHEET_META[key].label}
+                <span className="truncate">{tab.label}</span>
               </button>
             );
           })}
@@ -469,9 +571,26 @@ export default function App() {
         <div
           id="workspacePanel"
           role="tabpanel"
-          aria-labelledby={activeSheet === 'kasKeluarga' ? 'tabKeluarga' : 'tabUsaha'}
+          aria-labelledby={
+            activeTab === 'kasKeluarga'
+              ? 'tabKeluarga'
+              : activeTab === 'kasUsaha'
+                ? 'tabUsaha'
+                : 'tabNeracaAset'
+          }
           className="flex flex-col gap-5"
         >
+        {activeTab === 'neracaAset' ? (
+          <AssetPanel
+            assets={assets}
+            isLoading={isLoadingAssets || (!profileReady && !syncError)}
+            onSaveAsset={handleSaveAsset}
+            onEditAsset={(asset) => setEditingAsset(asset)}
+            onDeleteAsset={(asset) => setDeletingAsset(asset)}
+            onOpenBackup={() => setShowBackupModal(true)}
+          />
+        ) : (
+          <>
         {/* Active Balance Panel */}
         {activeSheet === 'kasKeluarga' ? (
           <section
@@ -579,6 +698,8 @@ export default function App() {
           rows={activeRows}
           onOpenBackup={() => setShowBackupModal(true)}
         />
+          </>
+        )}
         </div>
       </main>
 
@@ -604,9 +725,22 @@ export default function App() {
         onConfirm={handleDeleteTransaction}
       />
 
+      <AssetEditModal
+        asset={editingAsset}
+        onClose={() => setEditingAsset(null)}
+        onSave={handleUpdateAsset}
+      />
+
+      <AssetDeleteConfirmModal
+        asset={deletingAsset}
+        onClose={() => setDeletingAsset(null)}
+        onConfirm={handleDeleteAsset}
+      />
+
       <BackupModal
         open={showBackupModal}
         transactions={transactions}
+        assets={assets}
         allocation={allocation}
         onClose={() => setShowBackupModal(false)}
         onImport={handleImportBackup}

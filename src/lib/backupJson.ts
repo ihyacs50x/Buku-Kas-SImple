@@ -1,9 +1,13 @@
 import {
   AllocationCategoryKey,
   AllocationRatios,
+  AssetInput,
+  AssetRecord,
   BackupPayloadV1,
   DEFAULT_ALLOCATION,
   MAX_AMOUNT,
+  MAX_ASSET_LOCATION_LEN,
+  MAX_ASSET_TYPE_LEN,
   MAX_DESCRIPTION_LEN,
   SheetKey,
   TransactionRecord,
@@ -28,12 +32,16 @@ export interface ParsedBackupPreview {
   skippedCount: number;
   kasKeluargaCount: number;
   kasUsahaCount: number;
+  hasAssetsSection: boolean;
+  assetValidCount: number;
+  assetSkippedCount: number;
   skippedReasons: string[];
 }
 
 export function buildBackupPayload(
   transactions: TransactionRecord[],
   allocation: AllocationRatios,
+  assets: AssetRecord[] = [],
 ): BackupPayloadV1 {
   return {
     app: 'buku-kas-usaha-keluarga',
@@ -55,14 +63,22 @@ export function buildBackupPayload(
       masuk: tx.masuk,
       keluar: tx.keluar,
     })),
+    assets: assets.map((asset) => ({
+      jenisAset: asset.jenisAset,
+      lokasiProduk: asset.lokasiProduk,
+      nilaiPokok: asset.nilaiPokok,
+      tanggalBeli: asset.tanggalBeli,
+      tanggalJatuhTempo: asset.tanggalJatuhTempo || null,
+    })),
   };
 }
 
 export function downloadBackupFile(
   transactions: TransactionRecord[],
   allocation: AllocationRatios,
+  assets: AssetRecord[] = [],
 ): string {
-  const payload = buildBackupPayload(transactions, allocation);
+  const payload = buildBackupPayload(transactions, allocation, assets);
   const json = JSON.stringify(payload, null, 2);
   const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -89,6 +105,9 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
     skippedCount: 0,
     kasKeluargaCount: 0,
     kasUsahaCount: 0,
+    hasAssetsSection: false,
+    assetValidCount: 0,
+    assetSkippedCount: 0,
     skippedReasons: [],
   });
 
@@ -201,22 +220,89 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
     });
   }
 
+  // Optional assets section (backward compatible with older backups)
+  const hasAssetsSection = Array.isArray(obj.assets);
+  const validAssets: AssetInput[] = [];
+  let assetSkippedCount = 0;
+
+  if (hasAssetsSection) {
+    const rawAssets = obj.assets as unknown[];
+    for (let i = 0; i < rawAssets.length; i += 1) {
+      const item = rawAssets[i];
+      const rowLabel = `Aset ${i + 1}`;
+      if (!item || typeof item !== 'object') {
+        assetSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: format data aset tidak sesuai.`);
+        continue;
+      }
+      const row = item as Record<string, unknown>;
+      const jenisAset = String(row.jenisAset || '').trim().slice(0, MAX_ASSET_TYPE_LEN);
+      if (!jenisAset) {
+        assetSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: jenis aset kosong.`);
+        continue;
+      }
+      const lokasiProduk = String(row.lokasiProduk || '').trim().slice(0, MAX_ASSET_LOCATION_LEN);
+      if (!lokasiProduk) {
+        assetSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: lokasi / produk kosong.`);
+        continue;
+      }
+      const nilaiPokok = Math.round(Number(row.nilaiPokok) || 0);
+      if (!Number.isFinite(nilaiPokok) || nilaiPokok < 0 || nilaiPokok > MAX_AMOUNT) {
+        assetSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: nilai pokok tidak valid.`);
+        continue;
+      }
+      const tanggalBeli = String(row.tanggalBeli || '').trim();
+      if (!isValidCalendarDate(tanggalBeli)) {
+        assetSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: tanggal beli tidak valid.`);
+        continue;
+      }
+      const rawDue = row.tanggalJatuhTempo ? String(row.tanggalJatuhTempo).trim() : '';
+      let tanggalJatuhTempo: string | null = null;
+      if (rawDue) {
+        if (!isValidCalendarDate(rawDue)) {
+          assetSkippedCount += 1;
+          skippedReasons.push(`${rowLabel}: tanggal jatuh tempo tidak valid.`);
+          continue;
+        }
+        tanggalJatuhTempo = rawDue;
+      }
+
+      validAssets.push({
+        jenisAset,
+        lokasiProduk,
+        nilaiPokok,
+        tanggalBeli,
+        tanggalJatuhTempo,
+      });
+    }
+  }
+
+  const payload: BackupPayloadV1 = {
+    app: 'buku-kas-usaha-keluarga',
+    version: 1,
+    exportedAt:
+      typeof obj.exportedAt === 'string' ? obj.exportedAt : new Date().toISOString(),
+    allocation,
+    transactions: validTransactions,
+    ...(hasAssetsSection ? { assets: validAssets } : {}),
+  };
+
   return {
     valid: true,
     error: '',
-    payload: {
-      app: 'buku-kas-usaha-keluarga',
-      version: 1,
-      exportedAt:
-        typeof obj.exportedAt === 'string' ? obj.exportedAt : new Date().toISOString(),
-      allocation,
-      transactions: validTransactions,
-    },
+    payload,
     totalRowsInFile: rawTxList.length,
     validCount: validTransactions.length,
     skippedCount: rawTxList.length - validTransactions.length,
     kasKeluargaCount,
     kasUsahaCount,
+    hasAssetsSection,
+    assetValidCount: validAssets.length,
+    assetSkippedCount,
     skippedReasons: skippedReasons.slice(0, 8),
   };
 }

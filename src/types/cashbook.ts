@@ -165,6 +165,31 @@ export const ALLOC_CATEGORIES: readonly AllocationCategoryMeta[] = [
   },
 ];
 
+export type WorkspaceTabKey = SheetKey | 'neracaAset';
+
+export interface AssetRecord {
+  id: string;
+  ownerId: string;
+  jenisAset: string;
+  lokasiProduk: string;
+  nilaiPokok: number;
+  tanggalBeli: string; // YYYY-MM-DD
+  tanggalJatuhTempo: string | null; // YYYY-MM-DD | null
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface AssetInput {
+  jenisAset: string;
+  lokasiProduk: string;
+  nilaiPokok: number;
+  tanggalBeli: string;
+  tanggalJatuhTempo: string | null;
+}
+
+export const MAX_ASSET_TYPE_LEN = 80;
+export const MAX_ASSET_LOCATION_LEN = 160;
+
 export const CATEGORY_ERROR_TEXT =
   'Pilih jenis pengeluaran (Donates, Invests, Wants, atau Needs) untuk Uang Keluarga Keluar.';
 export const DEFAULT_FORM_HINT =
@@ -184,4 +209,5 @@ export interface BackupPayloadV1 {
     masuk: number;
     keluar: number;
   }>;
+  assets?: AssetInput[];
 }

@@ -144,6 +144,70 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "Asset": {
+      "title": "Asset",
+      "description": "Catatan aset pada tab Neraca Aset milik satu pengguna.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik aset.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "jenisAset": {
+          "type": "string",
+          "description": "Jenis aset teks bebas (misalnya Emas, Deposito, Properti, Saham).",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "lokasiProduk": {
+          "type": "string",
+          "description": "Lokasi penyimpanan atau nama produk aset (maksimal 160 karakter).",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "nilaiPokok": {
+          "type": "number",
+          "description": "Nilai pokok aset dalam Rupiah (>= 0)."
+        },
+        "tanggalBeli": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Tanggal pembelian aset dalam format YYYY-MM-DD."
+        },
+        "tanggalJatuhTempo": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Tanggal jatuh tempo opsional dalam format YYYY-MM-DD atau null bila tanpa jatuh tempo."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat aset dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat aset terakhir diubah."
+        }
+      },
+      "required": [
+        "ownerId",
+        "jenisAset",
+        "lokasiProduk",
+        "nilaiPokok",
+        "tanggalBeli",
+        "tanggalJatuhTempo",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -158,6 +222,10 @@
     "/users/{userId}/transactions/{txId}": {
       "schema": { "$ref": "#/entities/Transaction" },
       "description": "Subkoleksi seluruh catatan transaksi Kas Keluarga dan Kas Usaha milik pengguna."
+    },
+    "/users/{userId}/assets/{assetId}": {
+      "schema": { "$ref": "#/entities/Asset" },
+      "description": "Subkoleksi seluruh catatan Neraca Aset milik pengguna."
     }
   }
 }

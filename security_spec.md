@@ -23,3 +23,6 @@
 10. **Invalid allocation sum**: `{ donatesPct: 50, investsPct: 50, wantsPct: 50, needsPct: 0 }` (total 150) -> `PERMISSION_DENIED`.
 11. **Zero-amount transaction**: `{ masuk: 0, keluar: 0 }` -> `PERMISSION_DENIED`.
 12. **Client-forged timestamp**: `createdAt: Timestamp(2020-01-01)` != `request.time` -> `PERMISSION_DENIED`.
+13. **Asset invariants**: `Asset` wajib memiliki `jenisAset` `1..80` karakter, `lokasiProduk` `1..160` karakter, `nilaiPokok >= 0`, `tanggalBeli` berformat `YYYY-MM-DD`, dan `tanggalJatuhTempo` berupa `null` atau `YYYY-MM-DD`.
+14. **Cross-tenant/shadow write on Asset**: Mengubah `ownerId`/`createdAt`, menyisipkan field liar, atau mengirim nilai negatif/tanggal salah pada `/users/{userId}/assets/{assetId}` -> `PERMISSION_DENIED`.
+

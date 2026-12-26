@@ -210,3 +210,12 @@ export function computeWalletBalances(rows: TransactionRecord[]): {
 
   return { bankSaldo, bankCount, cashSaldo, cashCount };
 }
+
+export function getDaysUntilDate(ymd: string): number | null {
+  if (!isValidCalendarDate(ymd)) return null;
+  const [y, m, d] = ymd.split('-').map(Number);
+  const target = new Date(y, m - 1, d);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+}

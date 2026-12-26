@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Download, Upload, X } from 'lucide-react';
 import {
   AllocationRatios,
+  AssetRecord,
   BackupPayloadV1,
   TransactionRecord,
 } from '../types/cashbook';
@@ -14,17 +15,19 @@ import {
 interface BackupModalProps {
   open: boolean;
   transactions: TransactionRecord[];
+  assets: AssetRecord[];
   allocation: AllocationRatios;
   onClose: () => void;
   onImport: (
     payload: BackupPayloadV1,
     mode: 'merge' | 'replace',
-  ) => Promise<{ imported: number; deleted: number }>;
+  ) => Promise<{ imported: number; deleted: number; importedAssets: number; deletedAssets: number }>;
 }
 
 export function BackupModal({
   open,
   transactions,
+  assets,
   allocation,
   onClose,
   onImport,
@@ -58,9 +61,9 @@ export function BackupModal({
 
   const handleExport = () => {
     try {
-      const fileName = downloadBackupFile(transactions, allocation);
+      const fileName = downloadBackupFile(transactions, allocation, assets);
       setStatus({
-        text: `Salinan data berhasil diunduh: ${fileName} (${transactions.length} transaksi).`,
+        text: `Salinan data berhasil diunduh: ${fileName} (${transactions.length} transaksi, ${assets.length} aset).`,
         type: 'success',
       });
     } catch (err) {
@@ -99,10 +102,16 @@ export function BackupModal({
 
     try {
       const result = await onImport(preview.payload, importMode);
+      const assetNote =
+        preview.hasAssetsSection || result.importedAssets > 0
+          ? `, ${result.importedAssets} aset`
+          : '';
       const desc =
         importMode === 'replace'
-          ? `Berhasil mengganti data (${result.deleted} lama dihapus, ${result.imported} baru dipulihkan).`
-          : `Berhasil menggabungkan ${result.imported} transaksi ke buku kas Anda.`;
+          ? `Berhasil mengganti data (${result.deleted} transaksi lama dihapus${
+              preview.hasAssetsSection ? `, ${result.deletedAssets} aset lama dihapus` : ''
+            }; ${result.imported} transaksi${assetNote} dipulihkan).`
+          : `Berhasil menggabungkan ${result.imported} transaksi${assetNote} ke akun Anda.`;
       setStatus({ text: desc, type: 'success' });
       setPreview(null);
       setSelectedFileName('');
@@ -147,8 +156,9 @@ export function BackupModal({
             <h3 className="text-sm font-semibold text-[#1f1718]">Simpan Salinan Data</h3>
             <p className="text-[13.5px] text-[#5c4f50] leading-relaxed">
               Unduh salinan seluruh transaksi Kas Keluarga, Kas Usaha ({transactions.length} baris),
-              dan pengaturan persentase ({allocation.donatesPct}/{allocation.investsPct}/
-              {allocation.wantsPct}/{allocation.needsPct}) ke perangkat Anda.
+              Neraca Aset ({assets.length} aset), dan pengaturan persentase (
+              {allocation.donatesPct}/{allocation.investsPct}/{allocation.wantsPct}/
+              {allocation.needsPct}) ke perangkat Anda.
             </p>
             <div>
               <button
@@ -206,9 +216,17 @@ export function BackupModal({
                   <span>
                     Usaha: <strong className="font-mono tabular-nums text-[#1f1718]">{preview.kasUsahaCount}</strong>
                   </span>
-                  {preview.skippedCount > 0 && (
+                  {preview.hasAssetsSection && (
+                    <span>
+                      Aset: <strong className="font-mono tabular-nums text-[#1f1718]">{preview.assetValidCount}</strong>
+                    </span>
+                  )}
+                  {(preview.skippedCount > 0 || preview.assetSkippedCount > 0) && (
                     <span className="text-[#c81e1e]">
-                      Dilewati: <strong className="font-mono tabular-nums">{preview.skippedCount}</strong>
+                      Dilewati:{' '}
+                      <strong className="font-mono tabular-nums">
+                        {preview.skippedCount + preview.assetSkippedCount}
+                      </strong>
                     </span>
                   )}
                 </div>
@@ -245,7 +263,8 @@ export function BackupModal({
                       className="mt-1 accent-[#c81e1e]"
                     />
                     <span>
-                      <strong>Ganti semua data</strong> — Hapus seluruh transaksi lama di akun ini lalu ganti dengan isi file.
+                      <strong>Ganti semua data</strong> — Hapus seluruh data lama di akun ini
+                      {preview.hasAssetsSection ? ' (termasuk Neraca Aset)' : ' (Neraca Aset tetap aman karena tidak ada di file ini)'} lalu ganti dengan isi file.
                     </span>
                   </label>
                 </div>
@@ -264,7 +283,9 @@ export function BackupModal({
                   <button
                     type="button"
                     onClick={handleExecuteImport}
-                    disabled={isImporting || preview.validCount === 0}
+                    disabled={
+                      isImporting || (preview.validCount === 0 && preview.assetValidCount === 0)
+                    }
                     className={`h-9 px-4 rounded-lg text-white text-[13px] font-semibold disabled:opacity-50 cursor-pointer ${
                       importMode === 'replace'
                         ? 'bg-[#c81e1e] hover:bg-[#991b1b]'

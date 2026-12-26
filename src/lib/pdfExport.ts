@@ -1,10 +1,11 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { SheetMetadata, TransactionWithBalance } from '../types/cashbook';
+import { AssetRecord, SheetMetadata, TransactionWithBalance } from '../types/cashbook';
 import {
   formatDateDisplay,
   formatRupiah,
   getRowWallet,
+  getTodayLocalISO,
   getWalletShortLabel,
 } from './format';
 
@@ -253,6 +254,157 @@ export function generateRecapPdf(input: PdfRecapInput): string {
   }
 
   const fileName = `rekap-${meta.pdfSlug}-${start}_sd_${end}.pdf`;
+  doc.save(fileName);
+  return fileName;
+}
+
+export function generateAssetsPdf(assets: AssetRecord[]): string {
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const marginX = 14;
+  const totalNilai = assets.reduce((sum, item) => sum + item.nilaiPokok, 0);
+  const withDueCount = assets.filter((item) => Boolean(item.tanggalJatuhTempo)).length;
+
+  // Maroon accent bar with thin champagne gold rule
+  doc.setFillColor(88, 17, 30);
+  doc.rect(marginX, 11.5, pageWidth - marginX * 2, 1.5, 'F');
+  doc.setFillColor(201, 168, 106);
+  doc.rect(marginX, 13, pageWidth - marginX * 2, 0.6, 'F');
+
+  doc.setTextColor(31, 23, 24);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(15);
+  doc.text('Rekap Neraca Aset', marginX, 21.5);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.2);
+  doc.setTextColor(92, 79, 80);
+  doc.text(`${assets.length} aset tercatat   |   ${withDueCount} berjangka jatuh tempo`, marginX, 27.5);
+
+  const printedAt = new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date());
+  doc.text(`Dicetak: ${printedAt}`, pageWidth - marginX, 27.5, {
+    align: 'right',
+  });
+
+  autoTable(doc, {
+    startY: 32,
+    margin: { left: marginX, right: marginX },
+    head: [['Total Nilai Pokok', 'Jumlah Aset', 'Memiliki Jatuh Tempo']],
+    body: [[formatRupiah(totalNilai), String(assets.length), String(withDueCount)]],
+    theme: 'grid',
+    styles: {
+      font: 'helvetica',
+      fontSize: 9.5,
+      cellPadding: 3.4,
+      lineColor: [231, 223, 216],
+      lineWidth: 0.25,
+      textColor: [31, 23, 24],
+      halign: 'right',
+    },
+    headStyles: {
+      fillColor: [244, 238, 233],
+      textColor: [92, 79, 80],
+      fontStyle: 'bold',
+      halign: 'right',
+    },
+    columnStyles: {
+      0: { fontStyle: 'bold', halign: 'right' },
+      1: { halign: 'right' },
+      2: { halign: 'right' },
+    },
+  });
+
+  const lastTable = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable;
+  const startY = (lastTable ? lastTable.finalY : 50) + 9;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(31, 23, 24);
+  doc.text('Daftar Neraca Aset', marginX, startY);
+
+  const bodyRows = assets.map((item) => [
+    item.jenisAset,
+    item.lokasiProduk,
+    formatDateDisplay(item.tanggalBeli),
+    item.tanggalJatuhTempo ? formatDateDisplay(item.tanggalJatuhTempo) : '—',
+    formatRupiah(item.nilaiPokok),
+  ]);
+
+  autoTable(doc, {
+    startY: startY + 3,
+    margin: { left: marginX, right: marginX, bottom: 16 },
+    head: [['Jenis Aset', 'Lokasi / Produk', 'Tanggal Beli', 'Jatuh Tempo', 'Nilai Pokok']],
+    body: bodyRows,
+    foot: [['Total Nilai Pokok', `${assets.length} aset`, '', '', formatRupiah(totalNilai)]],
+    showHead: 'everyPage',
+    showFoot: 'lastPage',
+    theme: 'grid',
+    styles: {
+      font: 'helvetica',
+      fontSize: 8.5,
+      cellPadding: 2.8,
+      lineColor: [231, 223, 216],
+      lineWidth: 0.2,
+      textColor: [31, 23, 24],
+      overflow: 'linebreak',
+    },
+    headStyles: {
+      fillColor: [244, 238, 233],
+      textColor: [92, 79, 80],
+      fontStyle: 'bold',
+      halign: 'left',
+    },
+    footStyles: {
+      fillColor: [244, 238, 233],
+      textColor: [31, 23, 24],
+      fontStyle: 'bold',
+      halign: 'left',
+    },
+    columnStyles: {
+      0: { halign: 'left', cellWidth: 34 },
+      1: { halign: 'left', cellWidth: 56 },
+      2: { halign: 'left', cellWidth: 27 },
+      3: { halign: 'left', cellWidth: 27 },
+      4: { halign: 'right', fontStyle: 'bold' },
+    },
+    didParseCell(data) {
+      if ((data.section === 'head' || data.section === 'foot') && data.column.index === 4) {
+        data.cell.styles.halign = 'right';
+      }
+      if (data.section === 'body' && data.column.index === 3) {
+        const asset = assets[data.row.index];
+        if (!asset.tanggalJatuhTempo) {
+          data.cell.styles.textColor = [156, 142, 143];
+        }
+      }
+    },
+  });
+
+  const totalPages = doc.getNumberOfPages();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(122, 108, 109);
+  for (let p = 1; p <= totalPages; p += 1) {
+    doc.setPage(p);
+    doc.text('Buku Kas Usaha & Keluarga · Neraca Aset', marginX, pageHeight - 8);
+    doc.text(`Halaman ${p} dari ${totalPages}`, pageWidth - marginX, pageHeight - 8, {
+      align: 'right',
+    });
+  }
+
+  const fileName = `rekap-neraca-aset-${getTodayLocalISO()}.pdf`;
   doc.save(fileName);
   return fileName;
 }

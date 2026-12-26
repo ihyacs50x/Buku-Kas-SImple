@@ -17,8 +17,11 @@ import {
 import {
   AllocationCategoryKey,
   AllocationRatios,
+  AssetInput,
   BackupPayloadV1,
   MAX_AMOUNT,
+  MAX_ASSET_LOCATION_LEN,
+  MAX_ASSET_TYPE_LEN,
   MAX_DESCRIPTION_LEN,
   MAX_DISPLAY_NAME_LEN,
   MAX_PHOTO_URL_LEN,
@@ -283,17 +286,108 @@ export async function deleteTransaction(uid: string, txId: string): Promise<void
   }
 }
 
+export function validateAndSanitizeAsset(input: AssetInput): AssetInput {
+  const jenisAset = sanitizeString(input.jenisAset, MAX_ASSET_TYPE_LEN);
+  if (!jenisAset) {
+    throw new Error('Jenis aset wajib diisi.');
+  }
+
+  const lokasiProduk = sanitizeString(input.lokasiProduk, MAX_ASSET_LOCATION_LEN);
+  if (!lokasiProduk) {
+    throw new Error('Lokasi / Produk wajib diisi.');
+  }
+
+  const nilaiPokok = sanitizeAmount(input.nilaiPokok);
+  const tanggalBeli = String(input.tanggalBeli || '').trim();
+  if (!isValidCalendarDate(tanggalBeli)) {
+    throw new Error('Format tanggal beli tidak valid.');
+  }
+
+  const rawDue = input.tanggalJatuhTempo ? String(input.tanggalJatuhTempo).trim() : '';
+  let tanggalJatuhTempo: string | null = null;
+  if (rawDue) {
+    if (!isValidCalendarDate(rawDue)) {
+      throw new Error('Format tanggal jatuh tempo tidak valid.');
+    }
+    tanggalJatuhTempo = rawDue;
+  }
+
+  return {
+    jenisAset,
+    lokasiProduk,
+    nilaiPokok,
+    tanggalBeli,
+    tanggalJatuhTempo,
+  };
+}
+
+export async function createAsset(uid: string, input: AssetInput): Promise<string> {
+  const clean = validateAndSanitizeAsset(input);
+  const path = `users/${uid}/assets`;
+
+  try {
+    const docRef = await addDoc(collection(db, 'users', uid, 'assets'), {
+      ownerId: uid,
+      jenisAset: clean.jenisAset,
+      lokasiProduk: clean.lokasiProduk,
+      nilaiPokok: clean.nilaiPokok,
+      tanggalBeli: clean.tanggalBeli,
+      tanggalJatuhTempo: clean.tanggalJatuhTempo,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return docRef.id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateAsset(
+  uid: string,
+  assetId: string,
+  input: AssetInput,
+): Promise<void> {
+  const clean = validateAndSanitizeAsset(input);
+  const path = `users/${uid}/assets/${assetId}`;
+
+  try {
+    await updateDoc(doc(db, 'users', uid, 'assets', assetId), {
+      jenisAset: clean.jenisAset,
+      lokasiProduk: clean.lokasiProduk,
+      nilaiPokok: clean.nilaiPokok,
+      tanggalBeli: clean.tanggalBeli,
+      tanggalJatuhTempo: clean.tanggalJatuhTempo,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteAsset(uid: string, assetId: string): Promise<void> {
+  const path = `users/${uid}/assets/${assetId}`;
+
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'assets', assetId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 const BATCH_LIMIT = 400;
 
 export async function importBackupBatch(
   uid: string,
   backup: BackupPayloadV1,
   mode: 'merge' | 'replace',
-): Promise<{ imported: number; deleted: number }> {
+): Promise<{ imported: number; deleted: number; importedAssets: number; deletedAssets: number }> {
   const colPath = `users/${uid}/transactions`;
   const txCol = collection(db, 'users', uid, 'transactions');
+  const assetCol = collection(db, 'users', uid, 'assets');
+  const hasAssetsSection = Array.isArray(backup.assets);
 
   let deleted = 0;
+  let deletedAssets = 0;
 
   try {
     if (mode === 'replace') {
@@ -309,6 +403,23 @@ export async function importBackupBatch(
         }
         await batch.commit();
         deleted += chunk.length;
+      }
+
+      // Only replace assets if backup file actually includes an assets section (legacy-safe)
+      if (hasAssetsSection) {
+        const existingAssetsQuery = query(assetCol, where('ownerId', '==', uid), limit(2000));
+        const existingAssetsSnap = await getDocs(existingAssetsQuery);
+        const assetRefsToDelete = existingAssetsSnap.docs.map((d) => d.ref);
+
+        for (let i = 0; i < assetRefsToDelete.length; i += BATCH_LIMIT) {
+          const batch = writeBatch(db);
+          const chunk = assetRefsToDelete.slice(i, i + BATCH_LIMIT);
+          for (const r of chunk) {
+            batch.delete(r);
+          }
+          await batch.commit();
+          deletedAssets += chunk.length;
+        }
       }
     }
 
@@ -336,11 +447,35 @@ export async function importBackupBatch(
       imported += chunk.length;
     }
 
+    let importedAssets = 0;
+    if (hasAssetsSection && backup.assets) {
+      for (let i = 0; i < backup.assets.length; i += BATCH_LIMIT) {
+        const batch = writeBatch(db);
+        const chunk = backup.assets.slice(i, i + BATCH_LIMIT);
+        for (const rawAsset of chunk) {
+          const clean = validateAndSanitizeAsset(rawAsset);
+          const newRef = doc(assetCol);
+          batch.set(newRef, {
+            ownerId: uid,
+            jenisAset: clean.jenisAset,
+            lokasiProduk: clean.lokasiProduk,
+            nilaiPokok: clean.nilaiPokok,
+            tanggalBeli: clean.tanggalBeli,
+            tanggalJatuhTempo: clean.tanggalJatuhTempo,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        await batch.commit();
+        importedAssets += chunk.length;
+      }
+    }
+
     if (isValidAllocationRatios(backup.allocation)) {
       await saveAllocationSettings(uid, backup.allocation);
     }
 
-    return { imported, deleted };
+    return { imported, deleted, importedAssets, deletedAssets };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, colPath);
   }
