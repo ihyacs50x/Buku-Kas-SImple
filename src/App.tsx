@@ -14,7 +14,7 @@ import {
   Timestamp,
   where,
 } from 'firebase/firestore';
-import { Eye, EyeOff, LogOut } from 'lucide-react';
+import { ClipboardList, Home, LogOut } from 'lucide-react';
 import {
   AllocationRatios,
   AssetInput,
@@ -96,6 +96,7 @@ import { ReceivablePanel } from './components/ReceivablePanel';
 import { ReceivableEditModal } from './components/ReceivableEditModal';
 import { ReceivableDeleteConfirmModal } from './components/ReceivableDeleteConfirmModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
+import { HomePanel } from './components/HomePanel';
 
 const TRANSACTIONS_LIMIT = 1500;
 const ASSETS_LIMIT = 1000;
@@ -116,9 +117,10 @@ export default function App() {
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [authError, setAuthError] = useState('');
 
-  const [activeTab, setActiveTab] = useState<WorkspaceTabKey>('kasKeluarga');
+  const [activeTab, setActiveTab] = useState<WorkspaceTabKey>('home');
   const activeSheet: SheetKey = activeTab === 'kasUsaha' ? 'kasUsaha' : 'kasKeluarga';
   const tabRefs = useRef<Record<WorkspaceTabKey, HTMLButtonElement | null>>({
+    home: null,
     kasKeluarga: null,
     kasUsaha: null,
     neracaAset: null,
@@ -549,25 +551,20 @@ export default function App() {
     [kasKeluargaRaw],
   );
 
-  const wealthSummary = useMemo(() => {
-    const usahaSaldo = kasUsahaRaw.reduce((sum, tx) => sum + (tx.masuk - tx.keluar), 0);
-    const asetTotal = assets.reduce((sum, item) => sum + item.nilaiPokok, 0);
-    const piutangBelumLunas = receivables.reduce(
-      (sum, item) => (item.status === 'belum_lunas' ? sum + item.jumlah : sum),
-      0,
-    );
-    const totalKekayaan =
-      walletBalances.bankSaldo + walletBalances.cashSaldo + usahaSaldo + asetTotal;
+  const usahaSaldo = useMemo(
+    () => kasUsahaRaw.reduce((sum, tx) => sum + (tx.masuk - tx.keluar), 0),
+    [kasUsahaRaw],
+  );
 
-    return {
-      bankSaldo: walletBalances.bankSaldo,
-      cashSaldo: walletBalances.cashSaldo,
-      usahaSaldo,
-      asetTotal,
-      piutangBelumLunas,
-      totalKekayaan,
-    };
-  }, [kasUsahaRaw, assets, receivables, walletBalances]);
+  const jumpToOverallRecap = () => {
+    setActiveTab('home');
+    window.setTimeout(() => {
+      const targetEl = document.getElementById('rekapKeseluruhan');
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 60);
+  };
 
   const meta = SHEET_META[activeSheet];
   const currentSaldo = activeRows.length > 0 ? activeRows[activeRows.length - 1].saldo : 0;
@@ -857,16 +854,17 @@ export default function App() {
         </div>
       </header>
 
-      {/* Sticky segmented tabs: Kas Keluarga | Kas Usaha | Neraca Aset | Target | Utang | Piutang */}
+      {/* Sticky segmented tabs: Home | Kas Keluarga | Kas Usaha | Neraca Aset | Target | Utang | Piutang */}
       <div className="sticky top-0 z-30 w-full bg-[#faf7f5]/95 backdrop-blur-sm border-b border-[#e7dfd8]">
         <div className="max-w-[1040px] mx-auto px-4 sm:px-6 py-2.5 sm:py-3">
           <nav
             role="tablist"
-            aria-label="Pilih Buku Kas, Neraca Aset, Target, Utang, dan Piutang"
-            className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-1 sm:gap-1.5 p-1 sm:p-1.5 bg-[#f2ebe5] border border-[#e7dfd8] rounded-[10px] shadow-xs"
+            aria-label="Pilih Home, Buku Kas, Neraca Aset, Target, Utang, dan Piutang"
+            className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1 sm:gap-1.5 p-1 sm:p-1.5 bg-[#f2ebe5] border border-[#e7dfd8] rounded-[10px] shadow-xs"
           >
             {(
               [
+                { key: 'home', id: 'tabHome', label: 'Home' },
                 { key: 'kasKeluarga', id: 'tabKeluarga', label: 'Kas Keluarga' },
                 { key: 'kasUsaha', id: 'tabUsaha', label: 'Kas Usaha' },
                 { key: 'neracaAset', id: 'tabNeracaAset', label: 'Neraca Aset' },
@@ -876,6 +874,7 @@ export default function App() {
               ] as const
             ).map((tab, idx, arr) => {
               const selected = activeTab === tab.key;
+              const isHome = tab.key === 'home';
               return (
                 <button
                   key={tab.key}
@@ -897,12 +896,15 @@ export default function App() {
                       tabRefs.current[nextKey]?.focus();
                     }
                   }}
-                  className={`h-11 sm:h-[42px] px-2 sm:px-3 rounded-[7px] border text-[13px] sm:text-sm font-semibold whitespace-nowrap inline-flex items-center justify-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/25 min-w-0 ${
+                  className={`${
+                    isHome ? 'col-span-2 sm:col-span-1 ' : ''
+                  }h-11 sm:h-[42px] px-2 sm:px-2.5 rounded-[7px] border text-[13px] sm:text-[13.5px] font-semibold whitespace-nowrap inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/25 min-w-0 ${
                     selected
                       ? 'bg-white text-[#58111e] border-[#dfd4cb] shadow-xs'
                       : 'bg-transparent text-[#5c4f50] border-transparent hover:text-[#1f1718]'
                   }`}
                 >
+                  {isHome && <Home className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
                   <span className="truncate">{tab.label}</span>
                 </button>
               );
@@ -925,21 +927,48 @@ export default function App() {
           id="workspacePanel"
           role="tabpanel"
           aria-labelledby={
-            activeTab === 'kasKeluarga'
-              ? 'tabKeluarga'
-              : activeTab === 'kasUsaha'
-                ? 'tabUsaha'
-                : activeTab === 'neracaAset'
-                  ? 'tabNeracaAset'
-                  : activeTab === 'target'
-                    ? 'tabTarget'
-                    : activeTab === 'utang'
-                      ? 'tabUtang'
-                      : 'tabPiutang'
+            activeTab === 'home'
+              ? 'tabHome'
+              : activeTab === 'kasKeluarga'
+                ? 'tabKeluarga'
+                : activeTab === 'kasUsaha'
+                  ? 'tabUsaha'
+                  : activeTab === 'neracaAset'
+                    ? 'tabNeracaAset'
+                    : activeTab === 'target'
+                      ? 'tabTarget'
+                      : activeTab === 'utang'
+                        ? 'tabUtang'
+                        : 'tabPiutang'
           }
           className="flex flex-col gap-5"
         >
-        {activeTab === 'neracaAset' ? (
+        {activeTab === 'home' ? (
+          <HomePanel
+            bankSaldo={walletBalances.bankSaldo}
+            bankCount={walletBalances.bankCount}
+            cashSaldo={walletBalances.cashSaldo}
+            cashCount={walletBalances.cashCount}
+            usahaSaldo={usahaSaldo}
+            usahaCount={kasUsahaRaw.length}
+            assets={assets}
+            targets={targets}
+            debts={debts}
+            receivables={receivables}
+            isLoading={
+              isLoadingData ||
+              isLoadingAssets ||
+              isLoadingTargets ||
+              isLoadingDebts ||
+              isLoadingReceivables ||
+              (!profileReady && !syncError)
+            }
+            hideTotalWealth={hideTotalWealth}
+            onToggleHideTotalWealth={toggleHideTotalWealth}
+            onNavigateTab={setActiveTab}
+            onOpenBackup={() => setShowBackupModal(true)}
+          />
+        ) : activeTab === 'neracaAset' ? (
           <AssetPanel
             assets={assets}
             isLoading={isLoadingAssets || (!profileReady && !syncError)}
@@ -981,121 +1010,11 @@ export default function App() {
           <>
         {/* Active Balance Panel */}
         {activeSheet === 'kasKeluarga' ? (
-          <div className="flex flex-col gap-3.5 sm:gap-4">
-            {/* Total Keseluruhan Kekayaan (hideable) */}
-            <section
-              aria-label="Total Keseluruhan Kekayaan"
-              className="bg-[#58111e] border border-[#430c16] border-t-2 border-t-[#c9a86a] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5 text-white flex flex-col gap-3"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex flex-col gap-1.5 min-w-0">
-                  <span className="text-[13px] font-medium text-[#ead8b6]">
-                    Total Keseluruhan Kekayaan
-                  </span>
-                  {isLoadingData || isLoadingAssets || (!profileReady && !syncError) ? (
-                    <div className="h-9 w-56 max-w-full rounded-md bg-white/15 animate-pulse" />
-                  ) : (
-                    <div
-                      aria-live="polite"
-                      className={`font-mono tabular-nums text-[clamp(26px,3.6vw,36px)] font-semibold tracking-tight leading-tight break-words ${
-                        !hideTotalWealth && wealthSummary.totalKekayaan < 0
-                          ? 'text-[#fecaca]'
-                          : 'text-white'
-                      }`}
-                    >
-                      {hideTotalWealth
-                        ? 'Rp ••••••••'
-                        : formatRupiah(wealthSummary.totalKekayaan)}
-                    </div>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={toggleHideTotalWealth}
-                  aria-pressed={hideTotalWealth}
-                  aria-label={
-                    hideTotalWealth
-                      ? 'Tampilkan total kekayaan'
-                      : 'Sembunyikan total kekayaan'
-                  }
-                  title={hideTotalWealth ? 'Tampilkan nominal' : 'Sembunyikan nominal'}
-                  className="h-9 px-2.5 sm:px-3 rounded-lg border border-[#c9a86a]/45 bg-white/10 text-[#f6ead3] text-[12.5px] font-medium hover:bg-white/20 hover:border-[#c9a86a] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#c9a86a]/50"
-                >
-                  {hideTotalWealth ? (
-                    <>
-                      <Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span className="hidden sm:inline">Tampilkan</span>
-                    </>
-                  ) : (
-                    <>
-                      <EyeOff className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span className="hidden sm:inline">Sembunyikan</span>
-                    </>
-                  )}
-                </button>
-              </div>
-
-              {!(isLoadingData || isLoadingAssets || (!profileReady && !syncError)) && (
-                <div className="pt-2.5 border-t border-white/15 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-[#f0e4e6]">
-                  <span>
-                    Bank{' '}
-                    <span className="font-mono tabular-nums text-white font-medium">
-                      {hideTotalWealth ? '••••' : formatRupiah(wealthSummary.bankSaldo)}
-                    </span>
-                  </span>
-                  <span aria-hidden="true" className="text-[#c9a86a]/70">
-                    ·
-                  </span>
-                  <span>
-                    Cash{' '}
-                    <span className="font-mono tabular-nums text-white font-medium">
-                      {hideTotalWealth ? '••••' : formatRupiah(wealthSummary.cashSaldo)}
-                    </span>
-                  </span>
-                  <span aria-hidden="true" className="text-[#c9a86a]/70">
-                    ·
-                  </span>
-                  <span>
-                    Usaha{' '}
-                    <span className="font-mono tabular-nums text-white font-medium">
-                      {hideTotalWealth ? '••••' : formatRupiah(wealthSummary.usahaSaldo)}
-                    </span>
-                  </span>
-                  <span aria-hidden="true" className="text-[#c9a86a]/70">
-                    ·
-                  </span>
-                  <span>
-                    Aset{' '}
-                    <span className="font-mono tabular-nums text-white font-medium">
-                      {hideTotalWealth ? '••••' : formatRupiah(wealthSummary.asetTotal)}
-                    </span>
-                  </span>
-                  {wealthSummary.piutangBelumLunas > 0 && (
-                    <>
-                      <span aria-hidden="true" className="text-[#c9a86a]/70">
-                        ·
-                      </span>
-                      <span className="text-[#ead8b6]">
-                        Piutang belum lunas{' '}
-                        <span className="font-mono tabular-nums font-medium">
-                          {hideTotalWealth
-                            ? '••••'
-                            : formatRupiah(wealthSummary.piutangBelumLunas)}
-                        </span>{' '}
-                        (terpisah)
-                      </span>
-                    </>
-                  )}
-                </div>
-              )}
-            </section>
-
-            <section
-              aria-label="Ringkasan Saldo Keluarga"
-              className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4"
-            >
-              <div className="bg-white border border-[#e7dfd8] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5.5 flex items-end justify-between gap-4 flex-wrap">
+          <section
+            aria-label="Ringkasan Saldo Keluarga"
+            className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4"
+          >
+            <div className="bg-white border border-[#e7dfd8] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5.5 flex items-end justify-between gap-4 flex-wrap">
                 <div className="flex flex-col gap-1.5 min-w-0">
                   <span className="text-[13px] font-medium text-[#7a6c6d]">
                     Saldo Bank Keluarga
@@ -1143,9 +1062,8 @@ export default function App() {
                     ? 'Memuat...'
                     : `${walletBalances.cashCount} transaksi`}
                 </span>
-              </div>
-            </section>
-          </div>
+            </div>
+          </section>
         ) : (
           <section
             aria-label="Ringkasan Saldo"
@@ -1200,6 +1118,22 @@ export default function App() {
           </>
         )}
         </div>
+
+        {activeTab !== 'home' && (
+          <footer className="pt-2 border-t border-[#e7dfd8] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-[13px] text-[#7a6c6d]">
+              Lihat gabungan seluruh saldo, aset, target, utang, dan piutang di satu halaman.
+            </p>
+            <button
+              type="button"
+              onClick={jumpToOverallRecap}
+              className="h-10 px-4 w-full sm:w-auto rounded-lg border border-[#6b1122] bg-white text-[#6b1122] text-[13.5px] font-semibold hover:bg-[#faf1f3] hover:border-[#4f0c19] hover:text-[#4f0c19] inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#c9a86a]/50"
+            >
+              <ClipboardList className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Rekap Keseluruhan</span>
+            </button>
+          </footer>
+        )}
       </main>
 
       {/* Modals */}

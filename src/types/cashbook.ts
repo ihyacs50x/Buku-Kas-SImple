@@ -166,6 +166,7 @@ export const ALLOC_CATEGORIES: readonly AllocationCategoryMeta[] = [
 ];
 
 export type WorkspaceTabKey =
+  | 'home'
   | SheetKey
   | 'neracaAset'
   | 'target'

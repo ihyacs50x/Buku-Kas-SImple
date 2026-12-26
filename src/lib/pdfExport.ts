@@ -951,3 +951,222 @@ export function generateReceivablesPdf(receivables: ReceivableRecord[]): string 
   doc.save(fileName);
   return fileName;
 }
+
+export interface OverallRecapPdfInput {
+  bankSaldo: number;
+  bankCount: number;
+  cashSaldo: number;
+  cashCount: number;
+  usahaSaldo: number;
+  usahaCount: number;
+  assets: AssetRecord[];
+  targets: TargetRecord[];
+  debts: DebtRecord[];
+  receivables: ReceivableRecord[];
+}
+
+export function generateOverallRecapPdf(input: OverallRecapPdfInput): string {
+  const {
+    bankSaldo,
+    bankCount,
+    cashSaldo,
+    cashCount,
+    usahaSaldo,
+    usahaCount,
+    assets,
+    targets,
+    debts,
+    receivables,
+  } = input;
+
+  const asetTotal = assets.reduce((sum, a) => sum + a.nilaiPokok, 0);
+  const totalKekayaan = bankSaldo + cashSaldo + usahaSaldo + asetTotal;
+
+  const targetKebutuhan = targets.reduce((sum, t) => sum + t.kebutuhanDana, 0);
+  const targetPencapaian = targets.reduce((sum, t) => sum + t.pencapaianSaatIni, 0);
+  const targetKekurangan = targets.reduce(
+    (sum, t) => sum + Math.max(0, t.kebutuhanDana - t.pencapaianSaatIni),
+    0,
+  );
+
+  const unpaidDebts = debts.filter((d) => d.status === 'belum_lunas');
+  const debtMonthlyTotal = unpaidDebts.reduce((sum, d) => sum + d.angsuranPerBulan, 0);
+
+  const unpaidReceivables = receivables.filter((r) => r.status === 'belum_lunas');
+  const receivableUnpaidTotal = unpaidReceivables.reduce((sum, r) => sum + r.jumlah, 0);
+
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const marginX = 14;
+
+  // Maroon accent bar with champagne gold hairline
+  doc.setFillColor(88, 17, 30);
+  doc.rect(marginX, 11.5, pageWidth - marginX * 2, 1.5, 'F');
+  doc.setFillColor(201, 168, 106);
+  doc.rect(marginX, 13, pageWidth - marginX * 2, 0.6, 'F');
+
+  doc.setTextColor(31, 23, 24);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(15);
+  doc.text('Rekap Keseluruhan Kekayaan & Keuangan', marginX, 21.5);
+
+  const printedAt = new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date());
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.2);
+  doc.setTextColor(92, 79, 80);
+  doc.text('Buku Kas Usaha & Keluarga · Ringkasan Semua Tab', marginX, 27.5);
+  doc.text(`Dicetak: ${printedAt}`, pageWidth - marginX, 27.5, { align: 'right' });
+
+  // Hero Total Kekayaan strip
+  doc.setFillColor(88, 17, 30);
+  doc.roundedRect(marginX, 32, pageWidth - marginX * 2, 20, 2, 2, 'F');
+  doc.setTextColor(234, 216, 182);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.text('TOTAL KESELURUHAN KEKAYAAN', marginX + 5, 39);
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(16);
+  doc.text(formatRupiah(totalKekayaan), marginX + 5, 47);
+
+  // Main recap breakdown table
+  autoTable(doc, {
+    startY: 57,
+    margin: { left: marginX, right: marginX },
+    head: [['Pos Keuangan', 'Keterangan', 'Nominal']],
+    body: [
+      ['Saldo Bank Keluarga', `${bankCount} transaksi`, formatRupiah(bankSaldo)],
+      ['Saldo Cash Keluarga', `${cashCount} transaksi`, formatRupiah(cashSaldo)],
+      ['Saldo Kas Usaha', `${usahaCount} transaksi`, formatRupiah(usahaSaldo)],
+      ['Neraca Aset (Nilai Pokok)', `${assets.length} aset tercatat`, formatRupiah(asetTotal)],
+    ],
+    foot: [['Total Keseluruhan Kekayaan', 'Bank + Cash + Usaha + Aset', formatRupiah(totalKekayaan)]],
+    theme: 'grid',
+    styles: {
+      font: 'helvetica',
+      fontSize: 9.2,
+      cellPadding: 3.2,
+      lineColor: [231, 223, 216],
+      lineWidth: 0.25,
+      textColor: [31, 23, 24],
+    },
+    headStyles: {
+      fillColor: [244, 238, 233],
+      textColor: [92, 79, 80],
+      fontStyle: 'bold',
+    },
+    footStyles: {
+      fillColor: [244, 238, 233],
+      textColor: [88, 17, 30],
+      fontStyle: 'bold',
+    },
+    columnStyles: {
+      0: { cellWidth: 68 },
+      1: { cellWidth: 66, textColor: [122, 108, 109] },
+      2: { halign: 'right', fontStyle: 'bold' },
+    },
+    didParseCell(data) {
+      if (data.column.index === 2) {
+        data.cell.styles.halign = 'right';
+      }
+    },
+  });
+
+  const afterMainY =
+    ((doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY || 110) + 8;
+
+  // Separate monitoring table (Target, Utang, Piutang)
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(31, 23, 24);
+  doc.text('Catatan Pendukung (Di Luar Perhitungan Total Kekayaan)', marginX, afterMainY);
+
+  autoTable(doc, {
+    startY: afterMainY + 3,
+    margin: { left: marginX, right: marginX },
+    head: [['Pos', 'Ringkasan', 'Nominal']],
+    body: [
+      [
+        'Target Dana',
+        `${targets.length} target · Tercapai ${formatRupiah(targetPencapaian)} dari ${formatRupiah(targetKebutuhan)}`,
+        `Kurang ${formatRupiah(targetKekurangan)}`,
+      ],
+      [
+        'Utang (Angsuran/Bulan)',
+        `${unpaidDebts.length} belum lunas dari ${debts.length} utang`,
+        formatRupiah(debtMonthlyTotal),
+      ],
+      [
+        'Piutang Belum Lunas',
+        `${unpaidReceivables.length} belum lunas dari ${receivables.length} piutang`,
+        formatRupiah(receivableUnpaidTotal),
+      ],
+    ],
+    theme: 'grid',
+    styles: {
+      font: 'helvetica',
+      fontSize: 9,
+      cellPadding: 3,
+      lineColor: [231, 223, 216],
+      lineWidth: 0.25,
+      textColor: [31, 23, 24],
+    },
+    headStyles: {
+      fillColor: [244, 238, 233],
+      textColor: [92, 79, 80],
+      fontStyle: 'bold',
+    },
+    columnStyles: {
+      0: { cellWidth: 50, fontStyle: 'bold' },
+      1: { cellWidth: 84, textColor: [122, 108, 109] },
+      2: { halign: 'right', fontStyle: 'bold' },
+    },
+    didParseCell(data) {
+      if (data.column.index === 2) {
+        data.cell.styles.halign = 'right';
+      }
+    },
+  });
+
+  const noteY =
+    ((doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY || 160) + 7;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.3);
+  doc.setTextColor(122, 108, 109);
+  doc.text(
+    'Catatan: Utang tidak dikurangkan dari total kekayaan karena yang dicatat hanya angsuran per bulan. Piutang belum lunas ditampilkan terpisah.',
+    marginX,
+    noteY,
+    { maxWidth: pageWidth - marginX * 2 },
+  );
+
+  const totalPages = doc.getNumberOfPages();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(122, 108, 109);
+  for (let p = 1; p <= totalPages; p += 1) {
+    doc.setPage(p);
+    doc.text('Buku Kas Usaha & Keluarga · Rekap Keseluruhan', marginX, pageHeight - 8);
+    doc.text(`Halaman ${p} dari ${totalPages}`, pageWidth - marginX, pageHeight - 8, {
+      align: 'right',
+    });
+  }
+
+  const fileName = `rekap-keseluruhan-${getTodayLocalISO()}.pdf`;
+  doc.save(fileName);
+  return fileName;
+}
+
