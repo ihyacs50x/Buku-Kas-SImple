@@ -905,9 +905,17 @@ export default function App() {
       {/* Maroon luxury top bar with subtle champagne gold hairline */}
       <header ref={headerRef} className="bg-[#58111e] border-b-2 border-[#c9a86a] shadow-xs">
         <div className="max-w-[1040px] mx-auto px-4 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-2.5 sm:gap-8">
-          <h1 className="text-[15.5px] sm:text-lg font-bold tracking-tight text-white whitespace-nowrap min-w-0 truncate">
-            Buku Kas Usaha &amp; Keluarga
-          </h1>
+          <div className="flex flex-col min-w-0">
+            <h1 className="text-[15.5px] sm:text-lg font-bold tracking-tight text-white leading-tight whitespace-nowrap truncate">
+              Buku Kas Usaha &amp; Keluarga
+            </h1>
+            <span
+              className="md:hidden text-[12px] text-[#f3e9df]/90 leading-snug truncate mt-0.5"
+              title={displayName}
+            >
+              {displayName}
+            </span>
+          </div>
 
           <div className="flex items-center gap-2 sm:gap-3.5 shrink-0 min-w-0">
             <span
