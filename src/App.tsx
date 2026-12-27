@@ -130,6 +130,10 @@ export default function App() {
   });
 
   const navRef = useRef<HTMLElement | null>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
+  const tabBarPlaceholderRef = useRef<HTMLDivElement | null>(null);
+  const tabBarRef = useRef<HTMLDivElement | null>(null);
+  const [isTabBarFixed, setIsTabBarFixed] = useState(false);
 
   useEffect(() => {
     const container = navRef.current;
@@ -143,6 +147,62 @@ export default function App() {
       behavior: 'smooth',
     });
   }, [activeTab]);
+
+  useEffect(() => {
+    if (!authReady || !user) {
+      setIsTabBarFixed(false);
+      return;
+    }
+
+    const headerEl = headerRef.current;
+    const barEl = tabBarRef.current;
+    const placeholderEl = tabBarPlaceholderRef.current;
+    if (!headerEl || !barEl || !placeholderEl) return;
+
+    let rafId: number | null = null;
+
+    const syncHeight = () => {
+      const h = barEl.offsetHeight;
+      if (h > 0) {
+        placeholderEl.style.minHeight = `${h}px`;
+      }
+    };
+
+    const updatePosition = () => {
+      rafId = null;
+      const threshold = headerEl.offsetHeight;
+      const shouldFix = window.scrollY >= threshold;
+      syncHeight();
+      setIsTabBarFixed((prev) => (prev === shouldFix ? prev : shouldFix));
+    };
+
+    const handleScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(updatePosition);
+    };
+
+    const ro =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            syncHeight();
+            updatePosition();
+          })
+        : null;
+
+    ro?.observe(headerEl);
+    ro?.observe(barEl);
+
+    updatePosition();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('resize', handleScroll, { passive: true });
+
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', handleScroll);
+    };
+  }, [authReady, user]);
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [assets, setAssets] = useState<AssetRecord[]>([]);
   const [targets, setTargets] = useState<TargetRecord[]>([]);
@@ -841,9 +901,9 @@ export default function App() {
   const displayName = user.displayName || user.email || 'Pengguna';
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#faf7f5] overflow-x-clip">
+    <div className="min-h-screen flex flex-col bg-[#faf7f5]">
       {/* Maroon luxury top bar with subtle champagne gold hairline */}
-      <header className="bg-[#58111e] border-b-2 border-[#c9a86a] shadow-xs">
+      <header ref={headerRef} className="bg-[#58111e] border-b-2 border-[#c9a86a] shadow-xs">
         <div className="max-w-[1040px] mx-auto px-4 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-2.5 sm:gap-8">
           <h1 className="text-[15.5px] sm:text-lg font-bold tracking-tight text-white whitespace-nowrap min-w-0 truncate">
             Buku Kas Usaha &amp; Keluarga
@@ -869,65 +929,74 @@ export default function App() {
         </div>
       </header>
 
-      {/* Sticky single-row tabs: Home | Kas Keluarga | Kas Usaha | Neraca Aset | Target | Utang | Piutang */}
-      <div className="sticky top-0 z-30 w-full bg-[#faf7f5]/95 backdrop-blur-sm border-b border-[#e7dfd8]">
-        <div className="max-w-[1040px] mx-auto px-3 sm:px-6 py-2 sm:py-2.5">
-          <nav
-            ref={navRef}
-            role="tablist"
-            aria-label="Pilih Home, Buku Kas, Neraca Aset, Target, Utang, dan Piutang"
-            className="relative flex flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar lg:grid lg:grid-cols-7 lg:overflow-visible lg:gap-1.5 p-1 sm:p-1.5 bg-[#f2ebe5] border border-[#e7dfd8] rounded-[10px] shadow-xs"
-          >
-            {(
-              [
-                { key: 'home', id: 'tabHome', label: 'Home' },
-                { key: 'kasKeluarga', id: 'tabKeluarga', label: 'Kas Keluarga' },
-                { key: 'kasUsaha', id: 'tabUsaha', label: 'Kas Usaha' },
-                { key: 'neracaAset', id: 'tabNeracaAset', label: 'Neraca Aset' },
-                { key: 'target', id: 'tabTarget', label: 'Target' },
-                { key: 'utang', id: 'tabUtang', label: 'Utang' },
-                { key: 'piutang', id: 'tabPiutang', label: 'Piutang' },
-              ] as const
-            ).map((tab, idx, arr) => {
-              const selected = activeTab === tab.key;
-              const isHome = tab.key === 'home';
-              return (
-                <button
-                  key={tab.key}
-                  ref={(el) => {
-                    tabRefs.current[tab.key] = el;
-                  }}
-                  id={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  aria-controls="workspacePanel"
-                  onClick={() => setActiveTab(tab.key)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-                      e.preventDefault();
-                      const dir = e.key === 'ArrowRight' ? 1 : -1;
-                      const nextKey = arr[(idx + dir + arr.length) % arr.length].key;
-                      setActiveTab(nextKey);
-                      tabRefs.current[nextKey]?.focus();
-                    }
-                  }}
-                  className={`shrink-0 lg:shrink lg:min-w-0 h-10 sm:h-[42px] px-3 sm:px-3.5 lg:px-2.5 rounded-[7px] border text-[13px] sm:text-[13.5px] font-semibold whitespace-nowrap inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/25 ${
-                    selected
-                      ? 'bg-white text-[#58111e] border-[#dfd4cb] shadow-xs'
-                      : 'bg-transparent text-[#5c4f50] border-transparent hover:text-[#1f1718]'
-                  }`}
-                >
-                  {isHome && <Home className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-                  <span className="truncate">{tab.label}</span>
-                </button>
-              );
-            })}
-          </nav>
+      {/* Single-row tab bar that locks to the top edge on scroll across all mobile browsers & PWAs */}
+      <div ref={tabBarPlaceholderRef} className="w-full shrink-0">
+        <div
+          ref={tabBarRef}
+          className={`w-full bg-[#faf7f5]/95 backdrop-blur-sm border-b border-[#e7dfd8] transition-shadow ${
+            isTabBarFixed
+              ? 'fixed top-0 left-0 right-0 z-30 shadow-sm pt-[env(safe-area-inset-top)]'
+              : 'relative z-20'
+          }`}
+        >
+          <div className="max-w-[1040px] mx-auto px-3 sm:px-6 py-2 sm:py-2.5">
+            <nav
+              ref={navRef}
+              role="tablist"
+              aria-label="Pilih Home, Buku Kas, Neraca Aset, Target, Utang, dan Piutang"
+              className="relative flex flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar lg:grid lg:grid-cols-7 lg:overflow-visible lg:gap-1.5 p-1 sm:p-1.5 bg-[#f2ebe5] border border-[#e7dfd8] rounded-[10px] shadow-xs"
+            >
+              {(
+                [
+                  { key: 'home', id: 'tabHome', label: 'Home' },
+                  { key: 'kasKeluarga', id: 'tabKeluarga', label: 'Kas Keluarga' },
+                  { key: 'kasUsaha', id: 'tabUsaha', label: 'Kas Usaha' },
+                  { key: 'neracaAset', id: 'tabNeracaAset', label: 'Neraca Aset' },
+                  { key: 'target', id: 'tabTarget', label: 'Target' },
+                  { key: 'utang', id: 'tabUtang', label: 'Utang' },
+                  { key: 'piutang', id: 'tabPiutang', label: 'Piutang' },
+                ] as const
+              ).map((tab, idx, arr) => {
+                const selected = activeTab === tab.key;
+                const isHome = tab.key === 'home';
+                return (
+                  <button
+                    key={tab.key}
+                    ref={(el) => {
+                      tabRefs.current[tab.key] = el;
+                    }}
+                    id={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    aria-controls="workspacePanel"
+                    onClick={() => setActiveTab(tab.key)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                        e.preventDefault();
+                        const dir = e.key === 'ArrowRight' ? 1 : -1;
+                        const nextKey = arr[(idx + dir + arr.length) % arr.length].key;
+                        setActiveTab(nextKey);
+                        tabRefs.current[nextKey]?.focus();
+                      }
+                    }}
+                    className={`shrink-0 lg:shrink lg:min-w-0 h-10 sm:h-[42px] px-3 sm:px-3.5 lg:px-2.5 rounded-[7px] border text-[13px] sm:text-[13.5px] font-semibold whitespace-nowrap inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/25 ${
+                      selected
+                        ? 'bg-white text-[#58111e] border-[#dfd4cb] shadow-xs'
+                        : 'bg-transparent text-[#5c4f50] border-transparent hover:text-[#1f1718]'
+                    }`}
+                  >
+                    {isHome && <Home className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+                    <span className="truncate">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
         </div>
       </div>
 
-      <main className="w-full max-w-[1040px] mx-auto px-4 sm:px-6 pt-4 sm:pt-5 pb-14 flex flex-col gap-5">
+      <main className="w-full max-w-[1040px] mx-auto px-4 sm:px-6 pt-4 sm:pt-5 pb-14 flex flex-col gap-5 overflow-x-clip">
         {syncError && (
           <div
             role="alert"
