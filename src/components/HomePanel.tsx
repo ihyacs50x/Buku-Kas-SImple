@@ -5,6 +5,8 @@ import {
   Download,
   Eye,
   EyeOff,
+  ShieldCheck,
+  Trash2,
 } from 'lucide-react';
 import {
   AssetRecord,
@@ -32,6 +34,9 @@ interface HomePanelProps {
   onToggleHideTotalWealth: () => void;
   onNavigateTab: (tab: WorkspaceTabKey) => void;
   onOpenBackup: () => void;
+  isDemoMode: boolean;
+  onOpenDeleteAccount: () => void;
+  onExitDemo: () => void;
 }
 
 export function HomePanel({
@@ -50,6 +55,9 @@ export function HomePanel({
   onToggleHideTotalWealth,
   onNavigateTab,
   onOpenBackup,
+  isDemoMode,
+  onOpenDeleteAccount,
+  onExitDemo,
 }: HomePanelProps) {
   const [pdfStatus, setPdfStatus] = useState<{
     text: string;
@@ -566,6 +574,38 @@ export function HomePanel({
             >
               <Archive className="w-4 h-4 shrink-0 text-[#8f6c2f]" aria-hidden="true" />
               <span>Cadangan &amp; Pulihkan Data</span>
+            </button>
+          </div>
+
+          <div className="pt-4 border-t border-[#e7dfd8] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <h3 className="text-[13.5px] font-semibold text-[#1f1718]">
+                {isDemoMode ? 'Mode Demo & Data Lokal' : 'Privasi & Hapus Akun'}
+              </h3>
+              <p className="text-[13px] text-[#7a6c6d] leading-snug">
+                {isDemoMode
+                  ? 'Keluar dari mode tamu dan hapus seluruh data contoh yang tersimpan di browser ini.'
+                  : 'Hapus permanen akun Google Anda di aplikasi ini beserta seluruh data di cloud.'}{' '}
+                <a
+                  href="/Buku-Kas-SImple/privacy.html"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 underline text-[#58111e] hover:text-[#4f0c19]"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Kebijakan Privasi</span>
+                </a>
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={isDemoMode ? onExitDemo : onOpenDeleteAccount}
+              className="h-11 sm:h-10 px-4 w-full sm:w-auto rounded-lg bg-[#c81e1e] text-white text-sm font-semibold hover:bg-[#a61818] inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#c81e1e]/35"
+            >
+              <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>
+                {isDemoMode ? 'Keluar & Hapus Data Demo' : 'Hapus Akun & Semua Data'}
+              </span>
             </button>
           </div>
         </div>

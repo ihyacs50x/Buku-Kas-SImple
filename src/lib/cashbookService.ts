@@ -923,3 +923,50 @@ export async function importBackupBatch(
     handleFirestoreError(error, OperationType.WRITE, colPath);
   }
 }
+
+async function deleteSubcollectionDocs(uid: string, subcollectionName: string): Promise<number> {
+  const colRef = collection(db, 'users', uid, subcollectionName);
+  let totalDeleted = 0;
+
+  // Loop in bounded batches so even large accounts are completely cleared
+  for (let pass = 0; pass < 10; pass += 1) {
+    const snap = await getDocs(query(colRef, where('ownerId', '==', uid), limit(BATCH_LIMIT)));
+    if (snap.empty) break;
+
+    const batch = writeBatch(db);
+    for (const d of snap.docs) {
+      batch.delete(d.ref);
+    }
+    await batch.commit();
+    totalDeleted += snap.size;
+
+    if (snap.size < BATCH_LIMIT) break;
+  }
+
+  return totalDeleted;
+}
+
+export async function deleteAllUserData(uid: string): Promise<void> {
+  const userPath = `users/${uid}`;
+  try {
+    const subcollections = ['transactions', 'assets', 'targets', 'debts', 'receivables'];
+    for (const name of subcollections) {
+      await deleteSubcollectionDocs(uid, name);
+    }
+
+    const allocRef = doc(db, 'users', uid, 'settings', 'allocation');
+    const allocSnap = await getDoc(allocRef);
+    if (allocSnap.exists()) {
+      await deleteDoc(allocRef);
+    }
+
+    const profileRef = doc(db, 'users', uid);
+    const profileSnap = await getDoc(profileRef);
+    if (profileSnap.exists()) {
+      await deleteDoc(profileRef);
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, userPath);
+  }
+}
+

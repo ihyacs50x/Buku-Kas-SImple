@@ -2,11 +2,17 @@ import { ArrowDownUp, FileSpreadsheet, ShieldCheck } from 'lucide-react';
 
 interface LoginViewProps {
   onSignIn: () => void;
+  onEnterDemo: () => void;
   isSigningIn: boolean;
   errorMessage: string;
 }
 
-export function LoginView({ onSignIn, isSigningIn, errorMessage }: LoginViewProps) {
+export function LoginView({
+  onSignIn,
+  onEnterDemo,
+  isSigningIn,
+  errorMessage,
+}: LoginViewProps) {
   return (
     <div className="min-h-screen bg-[#faf7f5] flex flex-col overflow-x-clip">
       <header className="bg-[#58111e] border-b-2 border-[#c9a86a] shadow-xs">
@@ -53,32 +59,43 @@ export function LoginView({ onSignIn, isSigningIn, errorMessage }: LoginViewProp
             </div>
 
             <div className="space-y-3">
-              <button
-                type="button"
-                onClick={onSignIn}
-                disabled={isSigningIn}
-                className="h-11 px-6 rounded-lg bg-[#6b1122] text-white text-sm font-semibold hover:bg-[#4f0c19] disabled:opacity-60 transition-colors cursor-pointer inline-flex items-center justify-center gap-3 w-full sm:w-auto whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#c9a86a]/50"
-              >
-                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    fill="currentColor"
-                    d="M21.8 12.23c0-.72-.06-1.41-.18-2.08H12v3.93h5.5a4.7 4.7 0 0 1-2.04 3.09v2.56h3.3c1.93-1.78 3.04-4.4 3.04-7.5Z"
-                  />
-                  <path
-                    fill="currentColor"
-                    d="M12 22c2.76 0 5.07-.91 6.76-2.47l-3.3-2.56c-.91.61-2.08.97-3.46.97-2.66 0-4.91-1.8-5.72-4.21H2.87v2.64A10 10 0 0 0 12 22Z"
-                  />
-                  <path
-                    fill="currentColor"
-                    d="M6.28 13.73a6.01 6.01 0 0 1 0-3.46V7.63H2.87a10 10 0 0 0 0 8.74l3.41-2.64Z"
-                  />
-                  <path
-                    fill="currentColor"
-                    d="M12 6.06c1.5 0 2.85.52 3.91 1.53l2.93-2.93C17.07 2.99 14.76 2 12 2A10 10 0 0 0 2.87 7.63l3.41 2.64c.81-2.41 3.06-4.21 5.72-4.21Z"
-                  />
-                </svg>
-                <span>{isSigningIn ? 'Menghubungkan...' : 'Masuk dengan Google'}</span>
-              </button>
+              <div className="flex flex-col gap-2.5 items-stretch sm:items-start">
+                <button
+                  type="button"
+                  onClick={onSignIn}
+                  disabled={isSigningIn}
+                  className="h-11 px-6 rounded-lg bg-[#6b1122] text-white text-sm font-semibold hover:bg-[#4f0c19] disabled:opacity-60 transition-colors cursor-pointer inline-flex items-center justify-center gap-3 w-full sm:w-auto whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#c9a86a]/50"
+                >
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="currentColor"
+                      d="M21.8 12.23c0-.72-.06-1.41-.18-2.08H12v3.93h5.5a4.7 4.7 0 0 1-2.04 3.09v2.56h3.3c1.93-1.78 3.04-4.4 3.04-7.5Z"
+                    />
+                    <path
+                      fill="currentColor"
+                      d="M12 22c2.76 0 5.07-.91 6.76-2.47l-3.3-2.56c-.91.61-2.08.97-3.46.97-2.66 0-4.91-1.8-5.72-4.21H2.87v2.64A10 10 0 0 0 12 22Z"
+                    />
+                    <path
+                      fill="currentColor"
+                      d="M6.28 13.73a6.01 6.01 0 0 1 0-3.46V7.63H2.87a10 10 0 0 0 0 8.74l3.41-2.64Z"
+                    />
+                    <path
+                      fill="currentColor"
+                      d="M12 6.06c1.5 0 2.85.52 3.91 1.53l2.93-2.93C17.07 2.99 14.76 2 12 2A10 10 0 0 0 2.87 7.63l3.41 2.64c.81-2.41 3.06-4.21 5.72-4.21Z"
+                    />
+                  </svg>
+                  <span>{isSigningIn ? 'Menghubungkan...' : 'Masuk dengan Google'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onEnterDemo}
+                  disabled={isSigningIn}
+                  className="h-11 px-5 rounded-lg border border-[#6b1122] bg-white text-[#6b1122] text-sm font-semibold hover:bg-[#faf1f3] hover:border-[#4f0c19] hover:text-[#4f0c19] disabled:opacity-60 transition-colors cursor-pointer inline-flex items-center justify-center w-full sm:w-auto whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#c9a86a]/50"
+                >
+                  Coba Mode Demo / Tanpa Login
+                </button>
+              </div>
 
               {errorMessage && (
                 <p
@@ -90,7 +107,16 @@ export function LoginView({ onSignIn, isSigningIn, errorMessage }: LoginViewProp
               )}
 
               <p className="text-xs text-[#7a6c6d]">
-                Tidak perlu menyiapkan Google Sheet atau kata sandi baru. Data setiap akun terpisah sepenuhnya.
+                Tidak perlu menyiapkan kata sandi baru. Data mode demo disimpan lokal di browser
+                Anda dan dilengkapi contoh transaksi awal.{' '}
+                <a
+                  href="/Buku-Kas-SImple/privacy.html"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline hover:text-[#58111e]"
+                >
+                  Kebijakan Privasi
+                </a>
               </p>
             </div>
           </section>

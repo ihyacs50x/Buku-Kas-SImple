@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  deleteUser,
   onAuthStateChanged,
+  reauthenticateWithPopup,
   signInWithPopup,
   signOut,
   User,
@@ -14,7 +16,7 @@ import {
   Timestamp,
   where,
 } from 'firebase/firestore';
-import { ClipboardList, Home, LogOut } from 'lucide-react';
+import { ClipboardList, Home, LogOut, UserRound } from 'lucide-react';
 import {
   AllocationRatios,
   AssetInput,
@@ -50,6 +52,7 @@ import {
   createReceivable,
   createTarget,
   createTransactionsBatch,
+  deleteAllUserData,
   deleteAsset,
   deleteDebt,
   deleteReceivable,
@@ -67,6 +70,34 @@ import {
   updateTarget,
   updateTransaction,
 } from './lib/cashbookService';
+import {
+  clearDemoStore,
+  createSeedDemoStore,
+  demoCreateAsset,
+  demoCreateDebt,
+  demoCreateReceivable,
+  demoCreateTarget,
+  demoCreateTransactions,
+  demoDeleteAsset,
+  demoDeleteDebt,
+  demoDeleteReceivable,
+  demoDeleteTarget,
+  demoDeleteTransaction,
+  demoImportBackup,
+  demoSaveAllocation,
+  DemoStore,
+  demoToggleDebtStatus,
+  demoToggleReceivableStatus,
+  demoUpdateAsset,
+  demoUpdateDebt,
+  demoUpdateReceivable,
+  demoUpdateTarget,
+  demoUpdateTransaction,
+  isDemoModeActive,
+  loadDemoStore,
+  saveDemoStore,
+  setDemoModeActive,
+} from './lib/demoStorage';
 import {
   computeWalletBalances,
   formatRupiah,
@@ -97,6 +128,8 @@ import { ReceivableEditModal } from './components/ReceivableEditModal';
 import { ReceivableDeleteConfirmModal } from './components/ReceivableDeleteConfirmModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { HomePanel } from './components/HomePanel';
+import { AccountModal } from './components/AccountModal';
+import { DeleteAccountModal } from './components/DeleteAccountModal';
 
 const TRANSACTIONS_LIMIT = 1500;
 const ASSETS_LIMIT = 1000;
@@ -113,6 +146,7 @@ function toMillis(val: unknown): number {
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [isDemoMode, setIsDemoMode] = useState<boolean>(() => isDemoModeActive());
   const [profileReady, setProfileReady] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [authError, setAuthError] = useState('');
@@ -149,7 +183,7 @@ export default function App() {
   }, [activeTab]);
 
   useEffect(() => {
-    if (!authReady || !user) {
+    if (!authReady || (!user && !isDemoMode)) {
       setIsTabBarFixed(false);
       return;
     }
@@ -202,7 +236,7 @@ export default function App() {
       window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('resize', handleScroll);
     };
-  }, [authReady, user]);
+  }, [authReady, user, isDemoMode]);
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [assets, setAssets] = useState<AssetRecord[]>([]);
   const [targets, setTargets] = useState<TargetRecord[]>([]);
@@ -237,6 +271,8 @@ export default function App() {
 
   const [showAllocationModal, setShowAllocationModal] = useState(false);
   const [showBackupModal, setShowBackupModal] = useState(false);
+  const [showAccountModal, setShowAccountModal] = useState(false);
+  const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
   const [editingTx, setEditingTx] = useState<TransactionWithBalance | null>(null);
   const [deletingTx, setDeletingTx] = useState<TransactionWithBalance | null>(null);
   const [editingAsset, setEditingAsset] = useState<AssetRecord | null>(null);
@@ -259,12 +295,39 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  const applyDemoStore = (store: DemoStore) => {
+    setTransactions(store.transactions);
+    setAssets(store.assets);
+    setTargets(store.targets);
+    setDebts(store.debts);
+    setReceivables(store.receivables);
+    setAllocation(store.allocation);
+  };
+
+  const getCurrentDemoStore = (): DemoStore => ({
+    allocation,
+    transactions,
+    assets,
+    targets,
+    debts,
+    receivables,
+  });
+
   useEffect(() => {
     void testConnection();
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
-      if (!nextUser) {
+      if (nextUser) {
+        setDemoModeActive(false);
+        setIsDemoMode(false);
+      } else if (isDemoModeActive()) {
+        setIsDemoMode(true);
+        setProfileReady(true);
+        applyDemoStore(loadDemoStore());
+        setSyncError('');
+      } else {
+        setIsDemoMode(false);
         setProfileReady(false);
         setTransactions([]);
         setAssets([]);
@@ -281,7 +344,7 @@ export default function App() {
   const uid = user?.uid ?? null;
 
   useEffect(() => {
-    if (!authReady || !user) return;
+    if (!authReady || !user || isDemoMode) return;
     let cancelled = false;
     setProfileReady(false);
     setSyncError('');
@@ -299,10 +362,10 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [authReady, user]);
+  }, [authReady, user, isDemoMode]);
 
   useEffect(() => {
-    if (!authReady || !uid || !profileReady) return;
+    if (!authReady || !uid || !profileReady || isDemoMode) return;
     setIsLoadingData(true);
     setIsLoadingAssets(true);
     setIsLoadingTargets(true);
@@ -603,8 +666,109 @@ export default function App() {
     }
   };
 
+  const handleEnterDemo = () => {
+    setAuthError('');
+    setDemoModeActive(true);
+    setIsDemoMode(true);
+    setProfileReady(true);
+    setSyncError('');
+    setActiveTab('home');
+    applyDemoStore(loadDemoStore());
+    showToast('Masuk ke Mode Demo dengan contoh data lokal browser.');
+  };
+
+  const handleResetDemoData = () => {
+    const fresh = createSeedDemoStore();
+    saveDemoStore(fresh);
+    applyDemoStore(fresh);
+    showToast('Data contoh Mode Demo berhasil direset.');
+  };
+
   const handleSignOut = async () => {
+    setShowAccountModal(false);
+    if (isDemoMode) {
+      clearDemoStore();
+      setIsDemoMode(false);
+      setProfileReady(false);
+      setTransactions([]);
+      setAssets([]);
+      setTargets([]);
+      setDebts([]);
+      setReceivables([]);
+      setAllocation(DEFAULT_ALLOCATION);
+      setSyncError('');
+      setActiveTab('home');
+      showToast('Anda keluar dari Mode Demo dan data lokal telah dihapus.');
+      return;
+    }
     await signOut(auth);
+  };
+
+  const handleDeleteAccount = async () => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      throw new Error('Sesi login tidak ditemukan. Silakan masuk ulang lalu coba lagi.');
+    }
+
+    // Re-authenticate upfront if sign-in is older than 4 minutes so no data is wiped on cancel
+    const lastSignInMs = currentUser.metadata.lastSignInTime
+      ? Date.parse(currentUser.metadata.lastSignInTime)
+      : 0;
+    if (!lastSignInMs || Date.now() - lastSignInMs > 4 * 60 * 1000) {
+      try {
+        await reauthenticateWithPopup(currentUser, googleProvider);
+      } catch (reauthErr) {
+        const code =
+          reauthErr && typeof reauthErr === 'object' && 'code' in reauthErr
+            ? String((reauthErr as { code: unknown }).code)
+            : '';
+        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+          throw new Error('Verifikasi ulang akun Google dibatalkan. Tidak ada data yang dihapus.');
+        }
+        if (code === 'auth/popup-blocked') {
+          throw new Error(
+            'Jendela verifikasi diblokir browser. Izinkan pop-up untuk situs ini lalu coba lagi.',
+          );
+        }
+        throw new Error('Gagal memverifikasi ulang akun Google. Silakan coba lagi.');
+      }
+    }
+
+    try {
+      await deleteAllUserData(currentUser.uid);
+    } catch (err) {
+      throw new Error(getFriendlyFirestoreMessage(err));
+    }
+
+    try {
+      await deleteUser(currentUser);
+    } catch (err) {
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as { code: unknown }).code)
+          : '';
+      if (code === 'auth/requires-recent-login') {
+        await reauthenticateWithPopup(currentUser, googleProvider);
+        await deleteUser(currentUser);
+      } else {
+        throw new Error(
+          'Seluruh data di cloud sudah dihapus, namun gagal menghapus sesi login. Silakan coba tekan hapus sekali lagi.',
+        );
+      }
+    }
+
+    try {
+      window.localStorage.removeItem('buku_kas_hide_total_wealth');
+    } catch {
+      // ignore storage errors
+    }
+
+    clearDemoStore();
+    setIsDemoMode(false);
+    setShowDeleteAccountModal(false);
+    setShowAccountModal(false);
+    setActiveTab('home');
+    showToast('Akun dan seluruh data Anda telah dihapus permanen.');
   };
 
   const kasKeluargaRaw = useMemo(
@@ -645,9 +809,19 @@ export default function App() {
   const currentSaldo = activeRows.length > 0 ? activeRows[activeRows.length - 1].saldo : 0;
 
   const handleSaveTransactions = async (inputs: TransactionInput[]) => {
+    if (inputs.length === 0) return;
+    if (isDemoMode) {
+      applyDemoStore(demoCreateTransactions(getCurrentDemoStore(), inputs));
+      const targetLabel = SHEET_META[inputs[0].sheet].label;
+      showToast(
+        inputs.length > 1
+          ? `2 catatan demo berhasil disimpan ke ${targetLabel}.`
+          : `Catatan demo berhasil disimpan ke ${targetLabel}.`,
+      );
+      return;
+    }
     if (!uid) throw new Error('Sesi login tidak ditemukan.');
     if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
-    if (inputs.length === 0) return;
     try {
       await createTransactionsBatch(uid, inputs);
       const targetLabel = SHEET_META[inputs[0].sheet].label;
@@ -662,6 +836,11 @@ export default function App() {
   };
 
   const handleUpdateTransaction = async (txId: string, input: TransactionInput) => {
+    if (isDemoMode) {
+      applyDemoStore(demoUpdateTransaction(getCurrentDemoStore(), txId, input));
+      showToast('Perubahan transaksi demo berhasil disimpan.');
+      return;
+    }
     if (!uid) throw new Error('Sesi login tidak ditemukan.');
     if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
     try {
@@ -673,6 +852,11 @@ export default function App() {
   };
 
   const handleDeleteTransaction = async (tx: TransactionWithBalance) => {
+    if (isDemoMode) {
+      applyDemoStore(demoDeleteTransaction(getCurrentDemoStore(), tx.id));
+      showToast('Transaksi demo berhasil dihapus.');
+      return;
+    }
     if (!uid) throw new Error('Sesi login tidak ditemukan.');
     try {
       await deleteTransaction(uid, tx.id);
@@ -683,6 +867,13 @@ export default function App() {
   };
 
   const handleSaveAllocation = async (next: AllocationRatios) => {
+    if (isDemoMode) {
+      applyDemoStore(demoSaveAllocation(getCurrentDemoStore(), next));
+      showToast(
+        `Persentase diperbarui ke ${next.donatesPct}/${next.investsPct}/${next.wantsPct}/${next.needsPct}.`,
+      );
+      return;
+    }
     if (!uid) throw new Error('Sesi login tidak ditemukan.');
     if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
     try {
@@ -696,6 +887,11 @@ export default function App() {
   };
 
   const handleSaveAsset = async (input: AssetInput) => {
+    if (isDemoMode) {
+      applyDemoStore(demoCreateAsset(getCurrentDemoStore(), input));
+      showToast('Aset demo berhasil ditambahkan ke Neraca Aset.');
+      return;
+    }
     if (!uid) throw new Error('Sesi login tidak ditemukan.');
     if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
     try {
@@ -707,6 +903,11 @@ export default function App() {
   };
 
   const handleUpdateAsset = async (assetId: string, input: AssetInput) => {
+    if (isDemoMode) {
+      applyDemoStore(demoUpdateAsset(getCurrentDemoStore(), assetId, input));
+      showToast('Perubahan data aset demo berhasil disimpan.');
+      return;
+    }
     if (!uid) throw new Error('Sesi login tidak ditemukan.');
     if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
     try {
@@ -718,6 +919,11 @@ export default function App() {
   };
 
   const handleDeleteAsset = async (asset: AssetRecord) => {
+    if (isDemoMode) {
+      applyDemoStore(demoDeleteAsset(getCurrentDemoStore(), asset.id));
+      showToast('Data aset demo berhasil dihapus.');
+      return;
+    }
     if (!uid) throw new Error('Sesi login tidak ditemukan.');
     try {
       await deleteAsset(uid, asset.id);
@@ -728,6 +934,11 @@ export default function App() {
   };
 
   const handleSaveTarget = async (input: TargetInput) => {
+    if (isDemoMode) {
+      applyDemoStore(demoCreateTarget(getCurrentDemoStore(), input));
+      showToast('Target demo berhasil ditambahkan.');
+      return;
+    }
     if (!uid) throw new Error('Sesi login tidak ditemukan.');
     if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
     try {
@@ -739,6 +950,11 @@ export default function App() {
   };
 
   const handleUpdateTarget = async (targetId: string, input: TargetInput) => {
+    if (isDemoMode) {
+      applyDemoStore(demoUpdateTarget(getCurrentDemoStore(), targetId, input));
+      showToast('Perubahan data target demo berhasil disimpan.');
+      return;
+    }
     if (!uid) throw new Error('Sesi login tidak ditemukan.');
     if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
     try {
@@ -750,6 +966,11 @@ export default function App() {
   };
 
   const handleDeleteTarget = async (target: TargetRecord) => {
+    if (isDemoMode) {
+      applyDemoStore(demoDeleteTarget(getCurrentDemoStore(), target.id));
+      showToast('Data target demo berhasil dihapus.');
+      return;
+    }
     if (!uid) throw new Error('Sesi login tidak ditemukan.');
     try {
       await deleteTarget(uid, target.id);
@@ -760,6 +981,11 @@ export default function App() {
   };
 
   const handleSaveDebt = async (input: DebtInput) => {
+    if (isDemoMode) {
+      applyDemoStore(demoCreateDebt(getCurrentDemoStore(), input));
+      showToast('Catatan utang demo berhasil ditambahkan.');
+      return;
+    }
     if (!uid) throw new Error('Sesi login tidak ditemukan.');
     if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
     try {
@@ -771,6 +997,11 @@ export default function App() {
   };
 
   const handleUpdateDebt = async (debtId: string, input: DebtInput) => {
+    if (isDemoMode) {
+      applyDemoStore(demoUpdateDebt(getCurrentDemoStore(), debtId, input));
+      showToast('Perubahan data utang demo berhasil disimpan.');
+      return;
+    }
     if (!uid) throw new Error('Sesi login tidak ditemukan.');
     if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
     try {
@@ -782,6 +1013,15 @@ export default function App() {
   };
 
   const handleToggleDebtStatus = async (debt: DebtRecord, nextStatus: SettlementStatus) => {
+    if (isDemoMode) {
+      applyDemoStore(demoToggleDebtStatus(getCurrentDemoStore(), debt.id, nextStatus));
+      showToast(
+        nextStatus === 'lunas'
+          ? `Utang "${debt.namaUtang}" ditandai Lunas.`
+          : `Utang "${debt.namaUtang}" diubah menjadi Belum Lunas.`,
+      );
+      return;
+    }
     if (!uid) throw new Error('Sesi login tidak ditemukan.');
     if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
     try {
@@ -797,6 +1037,11 @@ export default function App() {
   };
 
   const handleDeleteDebt = async (debt: DebtRecord) => {
+    if (isDemoMode) {
+      applyDemoStore(demoDeleteDebt(getCurrentDemoStore(), debt.id));
+      showToast('Data utang demo berhasil dihapus.');
+      return;
+    }
     if (!uid) throw new Error('Sesi login tidak ditemukan.');
     try {
       await deleteDebt(uid, debt.id);
@@ -807,6 +1052,11 @@ export default function App() {
   };
 
   const handleSaveReceivable = async (input: ReceivableInput) => {
+    if (isDemoMode) {
+      applyDemoStore(demoCreateReceivable(getCurrentDemoStore(), input));
+      showToast('Catatan piutang demo berhasil ditambahkan.');
+      return;
+    }
     if (!uid) throw new Error('Sesi login tidak ditemukan.');
     if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
     try {
@@ -818,6 +1068,11 @@ export default function App() {
   };
 
   const handleUpdateReceivable = async (receivableId: string, input: ReceivableInput) => {
+    if (isDemoMode) {
+      applyDemoStore(demoUpdateReceivable(getCurrentDemoStore(), receivableId, input));
+      showToast('Perubahan data piutang demo berhasil disimpan.');
+      return;
+    }
     if (!uid) throw new Error('Sesi login tidak ditemukan.');
     if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
     try {
@@ -832,6 +1087,17 @@ export default function App() {
     receivable: ReceivableRecord,
     nextStatus: SettlementStatus,
   ) => {
+    if (isDemoMode) {
+      applyDemoStore(
+        demoToggleReceivableStatus(getCurrentDemoStore(), receivable.id, nextStatus),
+      );
+      showToast(
+        nextStatus === 'lunas'
+          ? `Piutang "${receivable.namaPeminjam}" ditandai Lunas.`
+          : `Piutang "${receivable.namaPeminjam}" diubah menjadi Belum Lunas.`,
+      );
+      return;
+    }
     if (!uid) throw new Error('Sesi login tidak ditemukan.');
     if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
     try {
@@ -847,6 +1113,11 @@ export default function App() {
   };
 
   const handleDeleteReceivable = async (receivable: ReceivableRecord) => {
+    if (isDemoMode) {
+      applyDemoStore(demoDeleteReceivable(getCurrentDemoStore(), receivable.id));
+      showToast('Data piutang demo berhasil dihapus.');
+      return;
+    }
     if (!uid) throw new Error('Sesi login tidak ditemukan.');
     try {
       await deleteReceivable(uid, receivable.id);
@@ -860,6 +1131,21 @@ export default function App() {
     payload: BackupPayloadV1,
     mode: 'merge' | 'replace',
   ) => {
+    if (isDemoMode) {
+      const { nextStore, result } = demoImportBackup(getCurrentDemoStore(), payload, mode);
+      applyDemoStore(nextStore);
+      const extras: string[] = [];
+      if (result.importedAssets > 0) extras.push(`${result.importedAssets} aset`);
+      if (result.importedTargets > 0) extras.push(`${result.importedTargets} target`);
+      if (result.importedDebts > 0) extras.push(`${result.importedDebts} utang`);
+      if (result.importedReceivables > 0) extras.push(`${result.importedReceivables} piutang`);
+      showToast(
+        extras.length > 0
+          ? `${result.imported} transaksi dan ${extras.join(', ')} berhasil diimpor ke Mode Demo.`
+          : `${result.imported} transaksi berhasil diimpor ke Mode Demo.`,
+      );
+      return result;
+    }
     if (!uid) throw new Error('Sesi login tidak ditemukan.');
     if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
     try {
@@ -888,17 +1174,21 @@ export default function App() {
     );
   }
 
-  if (!user) {
+  if (!user && !isDemoMode) {
     return (
       <LoginView
         onSignIn={handleSignIn}
+        onEnterDemo={handleEnterDemo}
         isSigningIn={isSigningIn}
         errorMessage={authError}
       />
     );
   }
 
-  const displayName = user.displayName || user.email || 'Pengguna';
+  const displayName = isDemoMode
+    ? 'Mode Demo / Tamu'
+    : user?.displayName || user?.email || 'Pengguna';
+  const userEmail = isDemoMode ? null : user?.email ?? null;
 
   return (
     <div className="min-h-screen flex flex-col bg-[#faf7f5]">
@@ -909,21 +1199,27 @@ export default function App() {
             <h1 className="text-[15.5px] sm:text-lg font-bold tracking-tight text-white leading-tight whitespace-nowrap truncate">
               Buku Kas Usaha &amp; Keluarga
             </h1>
-            <span
-              className="md:hidden text-[12px] text-[#f3e9df]/90 leading-snug truncate mt-0.5"
-              title={displayName}
+            <button
+              type="button"
+              onClick={() => setShowAccountModal(true)}
+              className="md:hidden text-left text-[12px] text-[#f3e9df]/90 hover:text-white leading-snug truncate mt-0.5 inline-flex items-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:underline"
+              title="Buka profil & pengaturan akun"
             >
-              {displayName}
-            </span>
+              <UserRound className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span className="truncate">{displayName}</span>
+            </button>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3.5 shrink-0 min-w-0">
-            <span
-              className="hidden md:inline text-sm text-[#f3e9df] truncate max-w-[240px]"
-              title={displayName}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
+            <button
+              type="button"
+              onClick={() => setShowAccountModal(true)}
+              className="hidden md:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg text-sm text-[#f3e9df] hover:bg-white/10 hover:text-white max-w-[240px] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#c9a86a]/50"
+              title="Profil & Pengaturan Akun"
             >
-              {displayName}
-            </span>
+              <UserRound className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">{displayName}</span>
+            </button>
             <PWAInstallButton />
             <button
               type="button"
@@ -1005,6 +1301,26 @@ export default function App() {
       </div>
 
       <main className="w-full max-w-[1040px] mx-auto px-4 sm:px-6 pt-4 sm:pt-5 pb-14 flex flex-col gap-5 overflow-x-clip">
+        {isDemoMode && (
+          <div
+            role="status"
+            className="px-4 py-3 rounded-lg border border-[#e3d2b0] bg-[#fbf6ec] text-[#6d4f1d] text-[13px] sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+          >
+            <span className="leading-snug">
+              Anda sedang berada di <strong>Mode Demo / Tanpa Login</strong>. Data tersimpan lokal di
+              browser ini dengan contoh transaksi awal.
+            </span>
+            <button
+              type="button"
+              onClick={handleSignIn}
+              disabled={isSigningIn}
+              className="h-9 px-3.5 rounded-lg bg-[#6b1122] text-white text-[13px] font-semibold hover:bg-[#4f0c19] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            >
+              {isSigningIn ? 'Membuka...' : 'Masuk dengan Google'}
+            </button>
+          </div>
+        )}
+
         {syncError && (
           <div
             role="alert"
@@ -1058,6 +1374,9 @@ export default function App() {
             onToggleHideTotalWealth={toggleHideTotalWealth}
             onNavigateTab={setActiveTab}
             onOpenBackup={() => setShowBackupModal(true)}
+            isDemoMode={isDemoMode}
+            onOpenDeleteAccount={() => setShowDeleteAccountModal(true)}
+            onExitDemo={handleSignOut}
           />
         ) : activeTab === 'neracaAset' ? (
           <AssetPanel
@@ -1307,6 +1626,28 @@ export default function App() {
         allocation={allocation}
         onClose={() => setShowBackupModal(false)}
         onImport={handleImportBackup}
+      />
+
+      <AccountModal
+        open={showAccountModal}
+        isDemoMode={isDemoMode}
+        displayName={displayName}
+        email={userEmail}
+        onClose={() => setShowAccountModal(false)}
+        onOpenBackup={() => setShowBackupModal(true)}
+        onOpenDeleteAccount={() => setShowDeleteAccountModal(true)}
+        onSignOut={handleSignOut}
+        onGoogleSignInFromDemo={handleSignIn}
+        onResetDemoData={handleResetDemoData}
+      />
+
+      <DeleteAccountModal
+        open={showDeleteAccountModal}
+        displayName={displayName}
+        email={userEmail}
+        onClose={() => setShowDeleteAccountModal(false)}
+        onOpenBackup={() => setShowBackupModal(true)}
+        onConfirmDelete={handleDeleteAccount}
       />
 
       {/* Toast notification */}
