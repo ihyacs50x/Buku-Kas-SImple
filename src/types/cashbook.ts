@@ -263,6 +263,26 @@ export interface ReceivableInput {
   status: SettlementStatus;
 }
 
+export interface WalletTransferRecord {
+  id: string;
+  ownerId: string;
+  tanggal: string; // YYYY-MM-DD
+  fromWallet: WalletKey;
+  toWallet: WalletKey;
+  amount: number;
+  keterangan: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface WalletTransferInput {
+  tanggal: string;
+  fromWallet: WalletKey;
+  toWallet: WalletKey;
+  amount: number;
+  keterangan: string;
+}
+
 export const MAX_ASSET_TYPE_LEN = 80;
 export const MAX_ASSET_LOCATION_LEN = 160;
 export const MAX_TARGET_NAME_LEN = 120;
@@ -270,6 +290,7 @@ export const MAX_DEBT_NAME_LEN = 120;
 export const MAX_RECEIVABLE_NAME_LEN = 120;
 export const MAX_RECEIVABLE_PURPOSE_LEN = 200;
 export const MAX_RECEIVABLE_PLAN_LEN = 120;
+export const MAX_TRANSFER_NOTE_LEN = 160;
 
 export const CATEGORY_ERROR_TEXT =
   'Pilih jenis pengeluaran (Donates, Invests, Wants, atau Needs) untuk Uang Keluarga Keluar.';
@@ -294,4 +315,5 @@ export interface BackupPayloadV1 {
   targets?: TargetInput[];
   debts?: DebtInput[];
   receivables?: ReceivableInput[];
+  walletTransfers?: WalletTransferInput[];
 }

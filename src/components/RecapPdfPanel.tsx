@@ -4,6 +4,7 @@ import {
   SHEET_META,
   SheetKey,
   TransactionWithBalance,
+  WalletTransferRecord,
 } from '../types/cashbook';
 import {
   computeWalletBalances,
@@ -16,12 +17,14 @@ import { generateRecapPdf } from '../lib/pdfExport';
 interface RecapPdfPanelProps {
   activeSheet: SheetKey;
   rows: TransactionWithBalance[];
+  walletTransfers?: WalletTransferRecord[];
   onOpenBackup: () => void;
 }
 
 export function RecapPdfPanel({
   activeSheet,
   rows,
+  walletTransfers = [],
   onOpenBackup,
 }: RecapPdfPanelProps) {
   const meta = SHEET_META[activeSheet];
@@ -78,9 +81,12 @@ export function RecapPdfPanel({
         keluar += r.keluar;
       }
     }
+    const transfersUpToEnd = isKeluarga
+      ? walletTransfers.filter((tr) => tr.tanggal <= end)
+      : [];
     const last = filtered.length > 0 ? filtered[filtered.length - 1] : null;
     const walletTotals = isKeluarga
-      ? computeWalletBalances(upToEnd)
+      ? computeWalletBalances(upToEnd, transfersUpToEnd)
       : { bankSaldo: 0, cashSaldo: 0 };
 
     return {
@@ -94,7 +100,7 @@ export function RecapPdfPanel({
       bankSaldo: walletTotals.bankSaldo,
       cashSaldo: walletTotals.cashSaldo,
     };
-  }, [rows, startDate, endDate, isKeluarga]);
+  }, [rows, walletTransfers, startDate, endDate, isKeluarga]);
 
   const handleDownload = () => {
     if (!recap.valid) {

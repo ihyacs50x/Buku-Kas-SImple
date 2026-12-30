@@ -16,6 +16,7 @@ import {
   MAX_RECEIVABLE_PLAN_LEN,
   MAX_RECEIVABLE_PURPOSE_LEN,
   MAX_TARGET_NAME_LEN,
+  MAX_TRANSFER_NOTE_LEN,
   ReceivableInput,
   ReceivableRecord,
   SettlementStatus,
@@ -24,6 +25,8 @@ import {
   TargetRecord,
   TransactionRecord,
   WalletKey,
+  WalletTransferInput,
+  WalletTransferRecord,
 } from '../types/cashbook';
 import {
   applyCategoryPrefix,
@@ -56,6 +59,9 @@ export interface ParsedBackupPreview {
   hasReceivablesSection: boolean;
   receivableValidCount: number;
   receivableSkippedCount: number;
+  hasTransfersSection: boolean;
+  transferValidCount: number;
+  transferSkippedCount: number;
   skippedReasons: string[];
 }
 
@@ -71,6 +77,7 @@ export function buildBackupPayload(
   targets: TargetRecord[] = [],
   debts: DebtRecord[] = [],
   receivables: ReceivableRecord[] = [],
+  walletTransfers: WalletTransferRecord[] = [],
 ): BackupPayloadV1 {
   return {
     app: 'buku-kas-usaha-keluarga',
@@ -119,6 +126,13 @@ export function buildBackupPayload(
       rencanaBayar: rec.rencanaBayar || '',
       status: rec.status,
     })),
+    walletTransfers: walletTransfers.map((tr) => ({
+      tanggal: tr.tanggal,
+      fromWallet: tr.fromWallet,
+      toWallet: tr.toWallet,
+      amount: tr.amount,
+      keterangan: tr.keterangan || '',
+    })),
   };
 }
 
@@ -129,6 +143,7 @@ export function downloadBackupFile(
   targets: TargetRecord[] = [],
   debts: DebtRecord[] = [],
   receivables: ReceivableRecord[] = [],
+  walletTransfers: WalletTransferRecord[] = [],
 ): string {
   const payload = buildBackupPayload(
     transactions,
@@ -137,6 +152,7 @@ export function downloadBackupFile(
     targets,
     debts,
     receivables,
+    walletTransfers,
   );
   const json = JSON.stringify(payload, null, 2);
   const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
@@ -176,6 +192,9 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
     hasReceivablesSection: false,
     receivableValidCount: 0,
     receivableSkippedCount: 0,
+    hasTransfersSection: false,
+    transferValidCount: 0,
+    transferSkippedCount: 0,
     skippedReasons: [],
   });
 
@@ -524,6 +543,59 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
     }
   }
 
+  // Optional walletTransfers section (backward compatible with older backups)
+  const hasTransfersSection = Array.isArray(obj.walletTransfers);
+  const validTransfers: WalletTransferInput[] = [];
+  let transferSkippedCount = 0;
+
+  if (hasTransfersSection) {
+    const rawTransfers = obj.walletTransfers as unknown[];
+    for (let i = 0; i < rawTransfers.length; i += 1) {
+      const item = rawTransfers[i];
+      const rowLabel = `Pindah Saldo ${i + 1}`;
+      if (!item || typeof item !== 'object') {
+        transferSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: format data tidak sesuai.`);
+        continue;
+      }
+      const row = item as Record<string, unknown>;
+      const tanggal = String(row.tanggal || '').trim();
+      if (!isValidCalendarDate(tanggal)) {
+        transferSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: tanggal tidak valid.`);
+        continue;
+      }
+      const fromWallet = row.fromWallet;
+      const toWallet = row.toWallet;
+      if (
+        (fromWallet !== 'bank' && fromWallet !== 'cash') ||
+        (toWallet !== 'bank' && toWallet !== 'cash') ||
+        fromWallet === toWallet
+      ) {
+        transferSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: arah pemindahan saldo tidak valid.`);
+        continue;
+      }
+      const amount = Math.round(Number(row.amount) || 0);
+      if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT) {
+        transferSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: nominal tidak valid.`);
+        continue;
+      }
+      const keterangan = String(row.keterangan || '')
+        .trim()
+        .slice(0, MAX_TRANSFER_NOTE_LEN);
+
+      validTransfers.push({
+        tanggal,
+        fromWallet,
+        toWallet,
+        amount,
+        keterangan,
+      });
+    }
+  }
+
   const payload: BackupPayloadV1 = {
     app: 'buku-kas-usaha-keluarga',
     version: 1,
@@ -535,6 +607,7 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
     ...(hasTargetsSection ? { targets: validTargets } : {}),
     ...(hasDebtsSection ? { debts: validDebts } : {}),
     ...(hasReceivablesSection ? { receivables: validReceivables } : {}),
+    ...(hasTransfersSection ? { walletTransfers: validTransfers } : {}),
   };
 
   return {
@@ -558,6 +631,9 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
     hasReceivablesSection,
     receivableValidCount: validReceivables.length,
     receivableSkippedCount,
+    hasTransfersSection,
+    transferValidCount: validTransfers.length,
+    transferSkippedCount,
     skippedReasons: skippedReasons.slice(0, 8),
   };
 }

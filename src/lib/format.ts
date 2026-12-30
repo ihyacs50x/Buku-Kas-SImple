@@ -9,6 +9,7 @@ import {
   VALID_CATEGORIES,
   VALID_WALLETS,
   WalletKey,
+  WalletTransferRecord,
 } from '../types/cashbook';
 
 const idrFormatter = new Intl.NumberFormat('id-ID', {
@@ -185,7 +186,10 @@ export function getWalletShortLabel(wallet: WalletKey): string {
   return wallet === 'cash' ? 'Cash' : 'Bank';
 }
 
-export function computeWalletBalances(rows: TransactionRecord[]): {
+export function computeWalletBalances(
+  rows: TransactionRecord[],
+  transfers: WalletTransferRecord[] = [],
+): {
   bankSaldo: number;
   bankCount: number;
   cashSaldo: number;
@@ -205,6 +209,18 @@ export function computeWalletBalances(rows: TransactionRecord[]): {
     } else {
       bankSaldo += delta;
       bankCount += 1;
+    }
+  }
+
+  for (const tr of transfers) {
+    const amount = Number(tr.amount) || 0;
+    if (amount <= 0 || tr.fromWallet === tr.toWallet) continue;
+    if (tr.fromWallet === 'bank' && tr.toWallet === 'cash') {
+      bankSaldo -= amount;
+      cashSaldo += amount;
+    } else if (tr.fromWallet === 'cash' && tr.toWallet === 'bank') {
+      cashSaldo -= amount;
+      bankSaldo += amount;
     }
   }
 

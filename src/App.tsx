@@ -35,6 +35,8 @@ import {
   TransactionInput,
   TransactionRecord,
   TransactionWithBalance,
+  WalletTransferInput,
+  WalletTransferRecord,
   WorkspaceTabKey,
 } from './types/cashbook';
 import {
@@ -52,12 +54,14 @@ import {
   createReceivable,
   createTarget,
   createTransactionsBatch,
+  createWalletTransfer,
   deleteAllUserData,
   deleteAsset,
   deleteDebt,
   deleteReceivable,
   deleteTarget,
   deleteTransaction,
+  deleteWalletTransfer,
   ensureUserProfile,
   importBackupBatch,
   normalizeSettlementStatus,
@@ -78,11 +82,13 @@ import {
   demoCreateReceivable,
   demoCreateTarget,
   demoCreateTransactions,
+  demoCreateWalletTransfer,
   demoDeleteAsset,
   demoDeleteDebt,
   demoDeleteReceivable,
   demoDeleteTarget,
   demoDeleteTransaction,
+  demoDeleteWalletTransfer,
   demoImportBackup,
   demoSaveAllocation,
   DemoStore,
@@ -130,12 +136,14 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { HomePanel } from './components/HomePanel';
 import { AccountModal } from './components/AccountModal';
 import { DeleteAccountModal } from './components/DeleteAccountModal';
+import { WalletTransferPanel } from './components/WalletTransferPanel';
 
 const TRANSACTIONS_LIMIT = 1500;
 const ASSETS_LIMIT = 1000;
 const TARGETS_LIMIT = 500;
 const DEBTS_LIMIT = 500;
 const RECEIVABLES_LIMIT = 500;
+const TRANSFERS_LIMIT = 1000;
 
 function toMillis(val: unknown): number {
   if (val instanceof Timestamp) return val.toMillis();
@@ -242,12 +250,14 @@ export default function App() {
   const [targets, setTargets] = useState<TargetRecord[]>([]);
   const [debts, setDebts] = useState<DebtRecord[]>([]);
   const [receivables, setReceivables] = useState<ReceivableRecord[]>([]);
+  const [walletTransfers, setWalletTransfers] = useState<WalletTransferRecord[]>([]);
   const [allocation, setAllocation] = useState<AllocationRatios>(DEFAULT_ALLOCATION);
   const [isLoadingData, setIsLoadingData] = useState(false);
   const [isLoadingAssets, setIsLoadingAssets] = useState(false);
   const [isLoadingTargets, setIsLoadingTargets] = useState(false);
   const [isLoadingDebts, setIsLoadingDebts] = useState(false);
   const [isLoadingReceivables, setIsLoadingReceivables] = useState(false);
+  const [isLoadingTransfers, setIsLoadingTransfers] = useState(false);
   const [syncError, setSyncError] = useState('');
   const [hideTotalWealth, setHideTotalWealth] = useState<boolean>(() => {
     try {
@@ -301,6 +311,7 @@ export default function App() {
     setTargets(store.targets);
     setDebts(store.debts);
     setReceivables(store.receivables);
+    setWalletTransfers(store.walletTransfers);
     setAllocation(store.allocation);
   };
 
@@ -311,6 +322,7 @@ export default function App() {
     targets,
     debts,
     receivables,
+    walletTransfers,
   });
 
   useEffect(() => {
@@ -334,6 +346,7 @@ export default function App() {
         setTargets([]);
         setDebts([]);
         setReceivables([]);
+        setWalletTransfers([]);
         setAllocation(DEFAULT_ALLOCATION);
         setSyncError('');
       }
@@ -371,6 +384,7 @@ export default function App() {
     setIsLoadingTargets(true);
     setIsLoadingDebts(true);
     setIsLoadingReceivables(true);
+    setIsLoadingTransfers(true);
     setSyncError('');
 
     const txPath = `users/${uid}/transactions`;
@@ -609,6 +623,47 @@ export default function App() {
       },
     );
 
+    const transferPath = `users/${uid}/walletTransfers`;
+    const transferQuery = query(
+      collection(db, 'users', uid, 'walletTransfers'),
+      where('ownerId', '==', uid),
+      limit(TRANSFERS_LIMIT),
+    );
+    const unsubTransfers = onSnapshot(
+      transferQuery,
+      (snapshot) => {
+        const list: WalletTransferRecord[] = [];
+        for (const docSnap of snapshot.docs) {
+          const d = docSnap.data();
+          const fromWallet = d.fromWallet === 'cash' ? 'cash' : 'bank';
+          const toWallet = d.toWallet === 'cash' ? 'cash' : 'bank';
+          if (fromWallet === toWallet) continue;
+          list.push({
+            id: docSnap.id,
+            ownerId: String(d.ownerId || uid),
+            tanggal: String(d.tanggal || ''),
+            fromWallet,
+            toWallet,
+            amount: Number(d.amount) || 0,
+            keterangan: String(d.keterangan || ''),
+            createdAtMs: toMillis(d.createdAt),
+            updatedAtMs: toMillis(d.updatedAt),
+          });
+        }
+        setWalletTransfers(list);
+        setIsLoadingTransfers(false);
+      },
+      (error) => {
+        setIsLoadingTransfers(false);
+        setSyncError(getFriendlyFirestoreMessage(error));
+        try {
+          handleFirestoreError(error, OperationType.LIST, transferPath);
+        } catch {
+          // already logged cleanly
+        }
+      },
+    );
+
     return () => {
       unsubTx();
       unsubAlloc();
@@ -616,6 +671,7 @@ export default function App() {
       unsubTargets();
       unsubDebts();
       unsubReceivables();
+      unsubTransfers();
     };
   }, [authReady, uid, profileReady]);
 
@@ -695,6 +751,7 @@ export default function App() {
       setTargets([]);
       setDebts([]);
       setReceivables([]);
+      setWalletTransfers([]);
       setAllocation(DEFAULT_ALLOCATION);
       setSyncError('');
       setActiveTab('home');
@@ -786,9 +843,11 @@ export default function App() {
   );
 
   const walletBalances = useMemo(
-    () => computeWalletBalances(kasKeluargaRaw),
-    [kasKeluargaRaw],
+    () => computeWalletBalances(kasKeluargaRaw, walletTransfers),
+    [kasKeluargaRaw, walletTransfers],
   );
+  const totalKeluargaSaldo = walletBalances.bankSaldo + walletBalances.cashSaldo;
+  const totalKeluargaCount = walletBalances.bankCount + walletBalances.cashCount;
 
   const usahaSaldo = useMemo(
     () => kasUsahaRaw.reduce((sum, tx) => sum + (tx.masuk - tx.keluar), 0),
@@ -1127,6 +1186,41 @@ export default function App() {
     }
   };
 
+  const handleCreateWalletTransfer = async (input: WalletTransferInput) => {
+    const dirLabel =
+      input.fromWallet === 'bank'
+        ? 'Saldo Bank → Saldo Cash'
+        : 'Saldo Cash → Saldo Bank';
+    if (isDemoMode) {
+      applyDemoStore(demoCreateWalletTransfer(getCurrentDemoStore(), input));
+      showToast(`Pindah saldo (${dirLabel}) berhasil disimpan di Mode Demo.`);
+      return;
+    }
+    if (!uid) throw new Error('Sesi login tidak ditemukan.');
+    if (!profileReady) throw new Error('Profil akun masih disiapkan. Silakan coba sesaat lagi.');
+    try {
+      await createWalletTransfer(uid, input);
+      showToast(`Pindah saldo (${dirLabel}) berhasil disimpan.`);
+    } catch (err) {
+      throw new Error(getFriendlyFirestoreMessage(err));
+    }
+  };
+
+  const handleDeleteWalletTransfer = async (transferId: string) => {
+    if (isDemoMode) {
+      applyDemoStore(demoDeleteWalletTransfer(getCurrentDemoStore(), transferId));
+      showToast('Riwayat pindah saldo demo berhasil dihapus.');
+      return;
+    }
+    if (!uid) throw new Error('Sesi login tidak ditemukan.');
+    try {
+      await deleteWalletTransfer(uid, transferId);
+      showToast('Riwayat pindah saldo berhasil dihapus.');
+    } catch (err) {
+      showToast(getFriendlyFirestoreMessage(err), 'error');
+    }
+  };
+
   const handleImportBackup = async (
     payload: BackupPayloadV1,
     mode: 'merge' | 'replace',
@@ -1139,6 +1233,7 @@ export default function App() {
       if (result.importedTargets > 0) extras.push(`${result.importedTargets} target`);
       if (result.importedDebts > 0) extras.push(`${result.importedDebts} utang`);
       if (result.importedReceivables > 0) extras.push(`${result.importedReceivables} piutang`);
+      if (result.importedTransfers > 0) extras.push(`${result.importedTransfers} pindah saldo`);
       showToast(
         extras.length > 0
           ? `${result.imported} transaksi dan ${extras.join(', ')} berhasil diimpor ke Mode Demo.`
@@ -1155,6 +1250,7 @@ export default function App() {
       if (result.importedTargets > 0) extras.push(`${result.importedTargets} target`);
       if (result.importedDebts > 0) extras.push(`${result.importedDebts} utang`);
       if (result.importedReceivables > 0) extras.push(`${result.importedReceivables} piutang`);
+      if (result.importedTransfers > 0) extras.push(`${result.importedTransfers} pindah saldo`);
       showToast(
         extras.length > 0
           ? `${result.imported} transaksi dan ${extras.join(', ')} berhasil diimpor.`
@@ -1422,56 +1518,81 @@ export default function App() {
         {activeSheet === 'kasKeluarga' ? (
           <section
             aria-label="Ringkasan Saldo Keluarga"
-            className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4"
           >
-            <div className="bg-white border border-[#e7dfd8] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5.5 flex items-end justify-between gap-4 flex-wrap">
-                <div className="flex flex-col gap-1.5 min-w-0">
-                  <span className="text-[13px] font-medium text-[#7a6c6d]">
-                    Saldo Bank Keluarga
-                  </span>
-                  {isLoadingData || (!profileReady && !syncError) ? (
-                    <div className="skeleton-bar h-9 w-44 max-w-full rounded-md" />
-                  ) : (
-                    <div
-                      aria-live="polite"
-                      className={`font-mono tabular-nums text-[clamp(24px,3vw,32px)] font-semibold tracking-tight leading-tight break-words ${
-                        walletBalances.bankSaldo < 0 ? 'text-[#c81e1e]' : 'text-[#1f1718]'
-                      }`}
-                    >
-                      {formatRupiah(walletBalances.bankSaldo)}
-                    </div>
-                  )}
-                </div>
-                <span className="text-[13px] text-[#7a6c6d] whitespace-nowrap tabular-nums">
-                  {isLoadingData || (!profileReady && !syncError)
-                    ? 'Memuat...'
-                    : `${walletBalances.bankCount} transaksi`}
+            <div className="sm:col-span-2 lg:col-span-1 bg-[#58111e] border border-[#58111e] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5.5 flex items-end justify-between gap-4 flex-wrap">
+              <div className="flex flex-col gap-1.5 min-w-0">
+                <span className="text-[13px] font-medium text-[#ead8b6]">
+                  Total Saldo Keluarga
                 </span>
+                {isLoadingData || (!profileReady && !syncError) ? (
+                  <div className="h-8 w-40 max-w-full rounded-md bg-white/15 animate-pulse" />
+                ) : (
+                  <div
+                    aria-live="polite"
+                    className={`font-mono tabular-nums text-[clamp(21px,2.2vw,27px)] font-semibold tracking-tight leading-tight break-words ${
+                      totalKeluargaSaldo < 0 ? 'text-[#fecaca]' : 'text-white'
+                    }`}
+                  >
+                    {formatRupiah(totalKeluargaSaldo)}
+                  </div>
+                )}
               </div>
+              <span className="text-[13px] text-[#e7d6d9] whitespace-nowrap tabular-nums">
+                {isLoadingData || (!profileReady && !syncError)
+                  ? 'Memuat...'
+                  : `${totalKeluargaCount} transaksi`}
+              </span>
+            </div>
 
-              <div className="bg-white border border-[#e7dfd8] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5.5 flex items-end justify-between gap-4 flex-wrap">
-                <div className="flex flex-col gap-1.5 min-w-0">
-                  <span className="text-[13px] font-medium text-[#7a6c6d]">
-                    Saldo Cash Keluarga
-                  </span>
-                  {isLoadingData || (!profileReady && !syncError) ? (
-                    <div className="skeleton-bar h-9 w-44 max-w-full rounded-md" />
-                  ) : (
-                    <div
-                      aria-live="polite"
-                      className={`font-mono tabular-nums text-[clamp(24px,3vw,32px)] font-semibold tracking-tight leading-tight break-words ${
-                        walletBalances.cashSaldo < 0 ? 'text-[#c81e1e]' : 'text-[#1f1718]'
-                      }`}
-                    >
-                      {formatRupiah(walletBalances.cashSaldo)}
-                    </div>
-                  )}
-                </div>
-                <span className="text-[13px] text-[#7a6c6d] whitespace-nowrap tabular-nums">
-                  {isLoadingData || (!profileReady && !syncError)
-                    ? 'Memuat...'
-                    : `${walletBalances.cashCount} transaksi`}
+            <div className="bg-white border border-[#e7dfd8] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5.5 flex items-end justify-between gap-4 flex-wrap">
+              <div className="flex flex-col gap-1.5 min-w-0">
+                <span className="text-[13px] font-medium text-[#7a6c6d]">
+                  Saldo Bank Keluarga
                 </span>
+                {isLoadingData || (!profileReady && !syncError) ? (
+                  <div className="skeleton-bar h-8 w-40 max-w-full rounded-md" />
+                ) : (
+                  <div
+                    aria-live="polite"
+                    className={`font-mono tabular-nums text-[clamp(21px,2.2vw,27px)] font-semibold tracking-tight leading-tight break-words ${
+                      walletBalances.bankSaldo < 0 ? 'text-[#c81e1e]' : 'text-[#1f1718]'
+                    }`}
+                  >
+                    {formatRupiah(walletBalances.bankSaldo)}
+                  </div>
+                )}
+              </div>
+              <span className="text-[13px] text-[#7a6c6d] whitespace-nowrap tabular-nums">
+                {isLoadingData || (!profileReady && !syncError)
+                  ? 'Memuat...'
+                  : `${walletBalances.bankCount} transaksi`}
+              </span>
+            </div>
+
+            <div className="bg-white border border-[#e7dfd8] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5.5 flex items-end justify-between gap-4 flex-wrap">
+              <div className="flex flex-col gap-1.5 min-w-0">
+                <span className="text-[13px] font-medium text-[#7a6c6d]">
+                  Saldo Cash Keluarga
+                </span>
+                {isLoadingData || (!profileReady && !syncError) ? (
+                  <div className="skeleton-bar h-8 w-40 max-w-full rounded-md" />
+                ) : (
+                  <div
+                    aria-live="polite"
+                    className={`font-mono tabular-nums text-[clamp(21px,2.2vw,27px)] font-semibold tracking-tight leading-tight break-words ${
+                      walletBalances.cashSaldo < 0 ? 'text-[#c81e1e]' : 'text-[#1f1718]'
+                    }`}
+                  >
+                    {formatRupiah(walletBalances.cashSaldo)}
+                  </div>
+                )}
+              </div>
+              <span className="text-[13px] text-[#7a6c6d] whitespace-nowrap tabular-nums">
+                {isLoadingData || (!profileReady && !syncError)
+                  ? 'Memuat...'
+                  : `${walletBalances.cashCount} transaksi`}
+              </span>
             </div>
           </section>
         ) : (
@@ -1504,6 +1625,17 @@ export default function App() {
           </section>
         )}
 
+        {activeSheet === 'kasKeluarga' && (
+          <WalletTransferPanel
+            bankSaldo={walletBalances.bankSaldo}
+            cashSaldo={walletBalances.cashSaldo}
+            transfers={walletTransfers}
+            isLoading={isLoadingTransfers || (!profileReady && !syncError)}
+            onCreateTransfer={handleCreateWalletTransfer}
+            onDeleteTransfer={handleDeleteWalletTransfer}
+          />
+        )}
+
         <EntryForm
           activeSheet={activeSheet}
           keluarRows={kasKeluargaRaw}
@@ -1523,6 +1655,7 @@ export default function App() {
         <RecapPdfPanel
           activeSheet={activeSheet}
           rows={activeRows}
+          walletTransfers={walletTransfers}
           onOpenBackup={() => setShowBackupModal(true)}
         />
           </>
@@ -1623,6 +1756,7 @@ export default function App() {
         targets={targets}
         debts={debts}
         receivables={receivables}
+        walletTransfers={walletTransfers}
         allocation={allocation}
         onClose={() => setShowBackupModal(false)}
         onImport={handleImportBackup}

@@ -333,7 +333,7 @@ export function EntryForm({
                           : 'bg-transparent text-[#5c4f50] border-transparent font-medium hover:text-[#1f1718]'
                       }`}
                     >
-                      {opt.label}
+                      Ke {opt.label}
                     </button>
                   );
                 })}
@@ -385,7 +385,7 @@ export function EntryForm({
                           : 'bg-transparent text-[#5c4f50] border-transparent font-medium hover:text-[#1f1718]'
                       }`}
                     >
-                      {opt.label}
+                      Dari {opt.label}
                     </button>
                   );
                 })}

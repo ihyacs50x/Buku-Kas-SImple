@@ -386,6 +386,67 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "WalletTransfer": {
+      "title": "WalletTransfer",
+      "description": "Catatan pemindahan saldo internal antara Saldo Bank Keluarga dan Saldo Cash Keluarga tanpa mempengaruhi daftar transaksi keluarga.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik catatan pindah saldo.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tanggal": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Tanggal pemindahan saldo dalam format YYYY-MM-DD."
+        },
+        "fromWallet": {
+          "type": "string",
+          "enum": ["bank", "cash"],
+          "description": "Dompet sumber ('bank' atau 'cash')."
+        },
+        "toWallet": {
+          "type": "string",
+          "enum": ["bank", "cash"],
+          "description": "Dompet tujuan ('bank' atau 'cash', wajib berbeda dari fromWallet)."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Nominal pemindahan saldo dalam Rupiah (> 0)."
+        },
+        "keterangan": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160,
+          "description": "Catatan opsional pemindahan saldo (maksimal 160 karakter)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat catatan dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat catatan terakhir diubah."
+        }
+      },
+      "required": [
+        "ownerId",
+        "tanggal",
+        "fromWallet",
+        "toWallet",
+        "amount",
+        "keterangan",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -416,6 +477,10 @@
     "/users/{userId}/receivables/{receivableId}": {
       "schema": { "$ref": "#/entities/Receivable" },
       "description": "Subkoleksi seluruh catatan piutang milik pengguna."
+    },
+    "/users/{userId}/walletTransfers/{transferId}": {
+      "schema": { "$ref": "#/entities/WalletTransfer" },
+      "description": "Subkoleksi pemindahan saldo internal antara Bank Keluarga dan Cash Keluarga milik pengguna."
     }
   }
 }

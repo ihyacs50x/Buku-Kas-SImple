@@ -169,6 +169,23 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidWalletTransfer(data, userId) {
+      return data.keys().hasAll(['ownerId', 'tanggal', 'fromWallet', 'toWallet', 'amount', 'keterangan', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'tanggal', 'fromWallet', 'toWallet', 'amount', 'keterangan', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidDate(data.tanggal)
+        && data.fromWallet in ['bank', 'cash']
+        && data.toWallet in ['bank', 'cash']
+        && data.fromWallet != data.toWallet
+        && isValidAmount(data.amount)
+        && data.amount > 0
+        && isValidString(data.keterangan, 0, 160)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // Collection: /users/{userId}
     match /users/{userId} {
       allow get: if isVerified() && isValidId(userId) && isOwner(userId);
@@ -350,6 +367,33 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly(['tanggalPinjam', 'namaPeminjam', 'keperluan', 'jumlah', 'rencanaBayar', 'status', 'updatedAt']);
 
         allow delete: if isVerified() && isValidId(userId) && isValidId(receivableId) && isOwner(userId);
+      }
+
+      // Subcollection: /users/{userId}/walletTransfers/{transferId}
+      match /walletTransfers/{transferId} {
+        allow get: if isVerified() && isValidId(userId) && isValidId(transferId) && isOwner(userId);
+        allow list: if isVerified() && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(transferId)
+          && isOwner(userId)
+          && isValidWalletTransfer(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(transferId)
+          && isOwner(userId)
+          && isValidWalletTransfer(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['tanggal', 'fromWallet', 'toWallet', 'amount', 'keterangan', 'updatedAt']);
+
+        allow delete: if isVerified() && isValidId(userId) && isValidId(transferId) && isOwner(userId);
       }
     }
   }

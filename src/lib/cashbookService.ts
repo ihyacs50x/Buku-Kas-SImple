@@ -31,11 +31,13 @@ import {
   MAX_RECEIVABLE_PLAN_LEN,
   MAX_RECEIVABLE_PURPOSE_LEN,
   MAX_TARGET_NAME_LEN,
+  MAX_TRANSFER_NOTE_LEN,
   ReceivableInput,
   SettlementStatus,
   TargetInput,
   TransactionInput,
   WalletKey,
+  WalletTransferInput,
 } from '../types/cashbook';
 import {
   applyCategoryPrefix,
@@ -664,6 +666,73 @@ export async function deleteReceivable(
   }
 }
 
+export function validateAndSanitizeWalletTransfer(
+  input: WalletTransferInput,
+): WalletTransferInput {
+  const tanggal = String(input.tanggal || '').trim();
+  if (!isValidCalendarDate(tanggal)) {
+    throw new Error('Format tanggal pindah saldo tidak valid.');
+  }
+
+  const fromWallet: WalletKey = input.fromWallet === 'cash' ? 'cash' : 'bank';
+  const toWallet: WalletKey = input.toWallet === 'cash' ? 'cash' : 'bank';
+  if (fromWallet === toWallet) {
+    throw new Error('Sumber dan tujuan saldo tidak boleh sama.');
+  }
+
+  const amount = sanitizeAmount(input.amount);
+  if (amount <= 0) {
+    throw new Error('Nominal pemindahan saldo harus lebih dari Rp 0.');
+  }
+
+  const keterangan = sanitizeString(input.keterangan, MAX_TRANSFER_NOTE_LEN);
+
+  return {
+    tanggal,
+    fromWallet,
+    toWallet,
+    amount,
+    keterangan,
+  };
+}
+
+export async function createWalletTransfer(
+  uid: string,
+  input: WalletTransferInput,
+): Promise<string> {
+  const clean = validateAndSanitizeWalletTransfer(input);
+  const path = `users/${uid}/walletTransfers`;
+
+  try {
+    const docRef = await addDoc(collection(db, 'users', uid, 'walletTransfers'), {
+      ownerId: uid,
+      tanggal: clean.tanggal,
+      fromWallet: clean.fromWallet,
+      toWallet: clean.toWallet,
+      amount: clean.amount,
+      keterangan: clean.keterangan,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return docRef.id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteWalletTransfer(
+  uid: string,
+  transferId: string,
+): Promise<void> {
+  const path = `users/${uid}/walletTransfers/${transferId}`;
+
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'walletTransfers', transferId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 const BATCH_LIMIT = 400;
 
 export async function importBackupBatch(
@@ -681,6 +750,8 @@ export async function importBackupBatch(
   deletedDebts: number;
   importedReceivables: number;
   deletedReceivables: number;
+  importedTransfers: number;
+  deletedTransfers: number;
 }> {
   const colPath = `users/${uid}/transactions`;
   const txCol = collection(db, 'users', uid, 'transactions');
@@ -688,16 +759,19 @@ export async function importBackupBatch(
   const targetCol = collection(db, 'users', uid, 'targets');
   const debtCol = collection(db, 'users', uid, 'debts');
   const receivableCol = collection(db, 'users', uid, 'receivables');
+  const transferCol = collection(db, 'users', uid, 'walletTransfers');
   const hasAssetsSection = Array.isArray(backup.assets);
   const hasTargetsSection = Array.isArray(backup.targets);
   const hasDebtsSection = Array.isArray(backup.debts);
   const hasReceivablesSection = Array.isArray(backup.receivables);
+  const hasTransfersSection = Array.isArray(backup.walletTransfers);
 
   let deleted = 0;
   let deletedAssets = 0;
   let deletedTargets = 0;
   let deletedDebts = 0;
   let deletedReceivables = 0;
+  let deletedTransfers = 0;
 
   try {
     if (mode === 'replace') {
@@ -780,6 +854,23 @@ export async function importBackupBatch(
           }
           await batch.commit();
           deletedReceivables += chunk.length;
+        }
+      }
+
+      // Only replace walletTransfers if backup file includes that section (legacy-safe)
+      if (hasTransfersSection) {
+        const existingTrQuery = query(transferCol, where('ownerId', '==', uid), limit(2000));
+        const existingTrSnap = await getDocs(existingTrQuery);
+        const trRefsToDelete = existingTrSnap.docs.map((d) => d.ref);
+
+        for (let i = 0; i < trRefsToDelete.length; i += BATCH_LIMIT) {
+          const batch = writeBatch(db);
+          const chunk = trRefsToDelete.slice(i, i + BATCH_LIMIT);
+          for (const r of chunk) {
+            batch.delete(r);
+          }
+          await batch.commit();
+          deletedTransfers += chunk.length;
         }
       }
     }
@@ -903,6 +994,30 @@ export async function importBackupBatch(
       }
     }
 
+    let importedTransfers = 0;
+    if (hasTransfersSection && backup.walletTransfers) {
+      for (let i = 0; i < backup.walletTransfers.length; i += BATCH_LIMIT) {
+        const batch = writeBatch(db);
+        const chunk = backup.walletTransfers.slice(i, i + BATCH_LIMIT);
+        for (const rawTr of chunk) {
+          const clean = validateAndSanitizeWalletTransfer(rawTr);
+          const newRef = doc(transferCol);
+          batch.set(newRef, {
+            ownerId: uid,
+            tanggal: clean.tanggal,
+            fromWallet: clean.fromWallet,
+            toWallet: clean.toWallet,
+            amount: clean.amount,
+            keterangan: clean.keterangan,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        await batch.commit();
+        importedTransfers += chunk.length;
+      }
+    }
+
     if (isValidAllocationRatios(backup.allocation)) {
       await saveAllocationSettings(uid, backup.allocation);
     }
@@ -918,6 +1033,8 @@ export async function importBackupBatch(
       deletedDebts,
       importedReceivables,
       deletedReceivables,
+      importedTransfers,
+      deletedTransfers,
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, colPath);
@@ -949,7 +1066,14 @@ async function deleteSubcollectionDocs(uid: string, subcollectionName: string): 
 export async function deleteAllUserData(uid: string): Promise<void> {
   const userPath = `users/${uid}`;
   try {
-    const subcollections = ['transactions', 'assets', 'targets', 'debts', 'receivables'];
+    const subcollections = [
+      'transactions',
+      'assets',
+      'targets',
+      'debts',
+      'receivables',
+      'walletTransfers',
+    ];
     for (const name of subcollections) {
       await deleteSubcollectionDocs(uid, name);
     }

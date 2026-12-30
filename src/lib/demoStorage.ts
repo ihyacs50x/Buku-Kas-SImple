@@ -13,6 +13,8 @@ import {
   TargetRecord,
   TransactionInput,
   TransactionRecord,
+  WalletTransferInput,
+  WalletTransferRecord,
 } from '../types/cashbook';
 import { getTodayLocalISO, isValidAllocationRatios } from './format';
 import {
@@ -22,6 +24,7 @@ import {
   validateAndSanitizeReceivable,
   validateAndSanitizeTarget,
   validateAndSanitizeTransaction,
+  validateAndSanitizeWalletTransfer,
 } from './cashbookService';
 
 export const DEMO_MODE_KEY = 'buku_kas_demo_mode';
@@ -35,6 +38,7 @@ export interface DemoStore {
   targets: TargetRecord[];
   debts: DebtRecord[];
   receivables: ReceivableRecord[];
+  walletTransfers: WalletTransferRecord[];
 }
 
 function generateId(prefix: string): string {
@@ -268,6 +272,7 @@ export function createSeedDemoStore(): DemoStore {
     targets,
     debts,
     receivables,
+    walletTransfers: [],
   };
 }
 
@@ -307,6 +312,9 @@ export function loadDemoStore(): DemoStore {
           targets: Array.isArray(parsed.targets) ? parsed.targets : [],
           debts: Array.isArray(parsed.debts) ? parsed.debts : [],
           receivables: Array.isArray(parsed.receivables) ? parsed.receivables : [],
+          walletTransfers: Array.isArray(parsed.walletTransfers)
+            ? parsed.walletTransfers
+            : [],
         };
       }
     }
@@ -606,6 +614,36 @@ export function demoDeleteReceivable(store: DemoStore, receivableId: string): De
   return next;
 }
 
+export function demoCreateWalletTransfer(
+  store: DemoStore,
+  input: WalletTransferInput,
+): DemoStore {
+  const clean = validateAndSanitizeWalletTransfer(input);
+  const now = Date.now();
+  const record: WalletTransferRecord = {
+    id: generateId('demo-tr'),
+    ownerId: DEMO_UID,
+    ...clean,
+    createdAtMs: now,
+    updatedAtMs: now,
+  };
+  const next = { ...store, walletTransfers: [...store.walletTransfers, record] };
+  saveDemoStore(next);
+  return next;
+}
+
+export function demoDeleteWalletTransfer(
+  store: DemoStore,
+  transferId: string,
+): DemoStore {
+  const next = {
+    ...store,
+    walletTransfers: store.walletTransfers.filter((tr) => tr.id !== transferId),
+  };
+  saveDemoStore(next);
+  return next;
+}
+
 export function demoImportBackup(
   store: DemoStore,
   backup: BackupPayloadV1,
@@ -623,6 +661,8 @@ export function demoImportBackup(
     deletedDebts: number;
     importedReceivables: number;
     deletedReceivables: number;
+    importedTransfers: number;
+    deletedTransfers: number;
   };
 } {
   const now = Date.now();
@@ -630,6 +670,7 @@ export function demoImportBackup(
   const hasTargets = Array.isArray(backup.targets);
   const hasDebts = Array.isArray(backup.debts);
   const hasReceivables = Array.isArray(backup.receivables);
+  const hasTransfers = Array.isArray(backup.walletTransfers);
 
   const incomingTx: TransactionRecord[] = backup.transactions.map((raw, idx) => {
     const clean = validateAndSanitizeTransaction(raw);
@@ -686,6 +727,17 @@ export function demoImportBackup(
         }))
       : [];
 
+  const incomingTransfers: WalletTransferRecord[] =
+    hasTransfers && backup.walletTransfers
+      ? backup.walletTransfers.map((raw, idx) => ({
+          id: generateId('demo-tr'),
+          ownerId: DEMO_UID,
+          ...validateAndSanitizeWalletTransfer(raw),
+          createdAtMs: now + idx,
+          updatedAtMs: now + idx,
+        }))
+      : [];
+
   const nextStore: DemoStore = {
     allocation: isValidAllocationRatios(backup.allocation)
       ? backup.allocation
@@ -708,6 +760,10 @@ export function demoImportBackup(
       mode === 'replace' && hasReceivables
         ? incomingReceivables
         : [...store.receivables, ...incomingReceivables],
+    walletTransfers:
+      mode === 'replace' && hasTransfers
+        ? incomingTransfers
+        : [...store.walletTransfers, ...incomingTransfers],
   };
 
   saveDemoStore(nextStore);
@@ -726,6 +782,9 @@ export function demoImportBackup(
       importedReceivables: incomingReceivables.length,
       deletedReceivables:
         mode === 'replace' && hasReceivables ? store.receivables.length : 0,
+      importedTransfers: incomingTransfers.length,
+      deletedTransfers:
+        mode === 'replace' && hasTransfers ? store.walletTransfers.length : 0,
     },
   };
 }
