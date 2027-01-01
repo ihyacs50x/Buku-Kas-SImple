@@ -30,6 +30,7 @@ import {
   MAX_RECEIVABLE_NAME_LEN,
   MAX_RECEIVABLE_PLAN_LEN,
   MAX_RECEIVABLE_PURPOSE_LEN,
+  MAX_RETURN_PCT,
   MAX_TARGET_NAME_LEN,
   MAX_TRANSFER_NOTE_LEN,
   ReceivableInput,
@@ -84,8 +85,9 @@ export function validateAndSanitizeTransaction(input: TransactionInput): {
   let wallet: WalletKey | null = null;
   let rawKet = sanitizeString(input.keterangan, MAX_DESCRIPTION_LEN);
 
+  wallet = isWalletKey(input.wallet) ? input.wallet : 'bank';
+
   if (sheet === 'kasKeluarga') {
-    wallet = isWalletKey(input.wallet) ? input.wallet : 'bank';
     const explicitCat =
       input.category && isAllocationCategory(input.category) ? input.category : null;
     const textCat = parseCategoryFromText(rawKet);
@@ -102,7 +104,6 @@ export function validateAndSanitizeTransaction(input: TransactionInput): {
     }
   } else {
     category = null;
-    wallet = null;
   }
 
   if (!rawKet) {
@@ -297,7 +298,13 @@ export async function deleteTransaction(uid: string, txId: string): Promise<void
   }
 }
 
-export function validateAndSanitizeAsset(input: AssetInput): AssetInput {
+function sanitizeReturnPctValue(value: unknown): number {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return Math.min(Math.round(num * 100) / 100, MAX_RETURN_PCT);
+}
+
+export function validateAndSanitizeAsset(input: AssetInput): Required<AssetInput> {
   const jenisAset = sanitizeString(input.jenisAset, MAX_ASSET_TYPE_LEN);
   if (!jenisAset) {
     throw new Error('Jenis aset wajib diisi.');
@@ -309,6 +316,8 @@ export function validateAndSanitizeAsset(input: AssetInput): AssetInput {
   }
 
   const nilaiPokok = sanitizeAmount(input.nilaiPokok);
+  const imbalHasil = sanitizeAmount(input.imbalHasil ?? 0);
+  const imbalHasilPct = sanitizeReturnPctValue(input.imbalHasilPct ?? 0);
   const tanggalBeli = String(input.tanggalBeli || '').trim();
   if (!isValidCalendarDate(tanggalBeli)) {
     throw new Error('Format tanggal beli tidak valid.');
@@ -327,6 +336,8 @@ export function validateAndSanitizeAsset(input: AssetInput): AssetInput {
     jenisAset,
     lokasiProduk,
     nilaiPokok,
+    imbalHasil,
+    imbalHasilPct,
     tanggalBeli,
     tanggalJatuhTempo,
   };
@@ -342,6 +353,8 @@ export async function createAsset(uid: string, input: AssetInput): Promise<strin
       jenisAset: clean.jenisAset,
       lokasiProduk: clean.lokasiProduk,
       nilaiPokok: clean.nilaiPokok,
+      imbalHasil: clean.imbalHasil,
+      imbalHasilPct: clean.imbalHasilPct,
       tanggalBeli: clean.tanggalBeli,
       tanggalJatuhTempo: clean.tanggalJatuhTempo,
       createdAt: serverTimestamp(),
@@ -366,6 +379,8 @@ export async function updateAsset(
       jenisAset: clean.jenisAset,
       lokasiProduk: clean.lokasiProduk,
       nilaiPokok: clean.nilaiPokok,
+      imbalHasil: clean.imbalHasil,
+      imbalHasilPct: clean.imbalHasilPct,
       tanggalBeli: clean.tanggalBeli,
       tanggalJatuhTempo: clean.tanggalJatuhTempo,
       updatedAt: serverTimestamp(),
@@ -668,7 +683,9 @@ export async function deleteReceivable(
 
 export function validateAndSanitizeWalletTransfer(
   input: WalletTransferInput,
-): WalletTransferInput {
+): WalletTransferInput & { sheet: 'kasKeluarga' | 'kasUsaha' } {
+  const sheet: 'kasKeluarga' | 'kasUsaha' =
+    input.sheet === 'kasUsaha' ? 'kasUsaha' : 'kasKeluarga';
   const tanggal = String(input.tanggal || '').trim();
   if (!isValidCalendarDate(tanggal)) {
     throw new Error('Format tanggal pindah saldo tidak valid.');
@@ -688,6 +705,7 @@ export function validateAndSanitizeWalletTransfer(
   const keterangan = sanitizeString(input.keterangan, MAX_TRANSFER_NOTE_LEN);
 
   return {
+    sheet,
     tanggal,
     fromWallet,
     toWallet,
@@ -706,6 +724,7 @@ export async function createWalletTransfer(
   try {
     const docRef = await addDoc(collection(db, 'users', uid, 'walletTransfers'), {
       ownerId: uid,
+      sheet: clean.sheet,
       tanggal: clean.tanggal,
       fromWallet: clean.fromWallet,
       toWallet: clean.toWallet,
@@ -912,6 +931,8 @@ export async function importBackupBatch(
             jenisAset: clean.jenisAset,
             lokasiProduk: clean.lokasiProduk,
             nilaiPokok: clean.nilaiPokok,
+            imbalHasil: clean.imbalHasil,
+            imbalHasilPct: clean.imbalHasilPct,
             tanggalBeli: clean.tanggalBeli,
             tanggalJatuhTempo: clean.tanggalJatuhTempo,
             createdAt: serverTimestamp(),
@@ -1004,6 +1025,7 @@ export async function importBackupBatch(
           const newRef = doc(transferCol);
           batch.set(newRef, {
             ownerId: uid,
+            sheet: clean.sheet,
             tanggal: clean.tanggal,
             fromWallet: clean.fromWallet,
             toWallet: clean.toWallet,

@@ -110,8 +110,8 @@
         },
         "wallet": {
           "type": "string",
-          "enum": ["bank", "cash", null],
-          "description": "Sumber/tujuan dompet Kas Keluarga ('bank' atau 'cash'; null untuk kasUsaha)."
+          "enum": ["bank", "cash"],
+          "description": "Sumber/tujuan dompet Kas Keluarga atau Kas Usaha ('bank' atau 'cash')."
         },
         "masuk": {
           "type": "number",
@@ -173,6 +173,14 @@
           "type": "number",
           "description": "Nilai pokok aset dalam Rupiah (>= 0)."
         },
+        "imbalHasil": {
+          "type": "number",
+          "description": "Nilai imbal hasil aset dalam Rupiah (>= 0)."
+        },
+        "imbalHasilPct": {
+          "type": "number",
+          "description": "Persentase imbal hasil aset (>= 0 dan <= 1000)."
+        },
         "tanggalBeli": {
           "type": "string",
           "minLength": 10,
@@ -203,6 +211,8 @@
         "jenisAset",
         "lokasiProduk",
         "nilaiPokok",
+        "imbalHasil",
+        "imbalHasilPct",
         "tanggalBeli",
         "tanggalJatuhTempo",
         "createdAt",
@@ -389,7 +399,7 @@
     },
     "WalletTransfer": {
       "title": "WalletTransfer",
-      "description": "Catatan pemindahan saldo internal antara Saldo Bank Keluarga dan Saldo Cash Keluarga tanpa mempengaruhi daftar transaksi keluarga.",
+      "description": "Catatan pemindahan saldo internal antara Saldo Bank dan Saldo Cash (Kas Keluarga atau Kas Usaha) tanpa mempengaruhi daftar transaksi.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -398,6 +408,11 @@
           "minLength": 1,
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sheet": {
+          "type": "string",
+          "enum": ["kasKeluarga", "kasUsaha"],
+          "description": "Buku kas asal/tujuan pemindahan saldo ('kasKeluarga' atau 'kasUsaha')."
         },
         "tanggal": {
           "type": "string",
@@ -439,6 +454,7 @@
       },
       "required": [
         "ownerId",
+        "sheet",
         "tanggal",
         "fromWallet",
         "toWallet",

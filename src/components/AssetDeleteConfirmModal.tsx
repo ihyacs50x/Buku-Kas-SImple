@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { AssetRecord } from '../types/cashbook';
-import { formatDateDisplay, formatRupiah } from '../lib/format';
+import { formatDateDisplay, formatReturnPct, formatRupiah } from '../lib/format';
 
 interface AssetDeleteConfirmModalProps {
   asset: AssetRecord | null;
@@ -73,7 +73,7 @@ export function AssetDeleteConfirmModal({
 
         <div className="p-5 flex flex-col gap-4">
           <p className="text-sm text-[#5c4f50] leading-relaxed">
-            Aset ini akan dihapus permanen dari <strong>Neraca Aset</strong> dan total nilai pokok
+            Aset ini akan dihapus permanen dari <strong>Neraca Aset</strong> dan total nilai aset
             akan dihitung ulang otomatis.
           </p>
 
@@ -88,6 +88,14 @@ export function AssetDeleteConfirmModal({
               <span className="font-semibold text-[#1f1718]">
                 {formatRupiah(asset.nilaiPokok)}
               </span>
+              {((Number(asset.imbalHasil) || 0) > 0 || (Number(asset.imbalHasilPct) || 0) > 0) && (
+                <span className="font-semibold text-[#15803d]">
+                  Imbal hasil +{formatRupiah(Number(asset.imbalHasil) || 0)}
+                  {(Number(asset.imbalHasilPct) || 0) > 0
+                    ? ` (${formatReturnPct(Number(asset.imbalHasilPct) || 0)})`
+                    : ''}
+                </span>
+              )}
               <span>Beli: {formatDateDisplay(asset.tanggalBeli)}</span>
               {asset.tanggalJatuhTempo && (
                 <span>Jatuh tempo: {formatDateDisplay(asset.tanggalJatuhTempo)}</span>

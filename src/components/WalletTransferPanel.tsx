@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import {
   MAX_TRANSFER_NOTE_LEN,
+  SheetKey,
   WalletKey,
   WalletTransferInput,
   WalletTransferRecord,
@@ -21,6 +22,7 @@ import {
 } from '../lib/format';
 
 interface WalletTransferPanelProps {
+  sheet: SheetKey;
   bankSaldo: number;
   cashSaldo: number;
   transfers: WalletTransferRecord[];
@@ -30,6 +32,7 @@ interface WalletTransferPanelProps {
 }
 
 export function WalletTransferPanel({
+  sheet,
   bankSaldo,
   cashSaldo,
   transfers,
@@ -37,6 +40,10 @@ export function WalletTransferPanel({
   onCreateTransfer,
   onDeleteTransfer,
 }: WalletTransferPanelProps) {
+  const isUsaha = sheet === 'kasUsaha';
+  const scopeLabel = isUsaha ? 'Usaha' : 'Keluarga';
+  const scopeLower = isUsaha ? 'usaha' : 'keluarga';
+
   const [showForm, setShowForm] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [fromWallet, setFromWallet] = useState<WalletKey>('bank');
@@ -54,8 +61,16 @@ export function WalletTransferPanel({
   const amountNum = parseMoneyDigits(amountText);
   const exceedsSource = amountNum > 0 && amountNum > sourceBalance;
 
+  const sheetTransfers = useMemo(
+    () =>
+      transfers.filter(
+        (tr) => (tr.sheet === 'kasUsaha' ? 'kasUsaha' : 'kasKeluarga') === sheet,
+      ),
+    [transfers, sheet],
+  );
+
   const sortedTransfers = useMemo(() => {
-    return [...transfers].sort((a, b) => {
+    return [...sheetTransfers].sort((a, b) => {
       if (a.tanggal !== b.tanggal) {
         return a.tanggal > b.tanggal ? -1 : 1;
       }
@@ -64,7 +79,7 @@ export function WalletTransferPanel({
       }
       return b.id.localeCompare(a.id);
     });
-  }, [transfers]);
+  }, [sheetTransfers]);
 
   const handleDirectionChange = (nextFrom: WalletKey) => {
     setFromWallet(nextFrom);
@@ -87,6 +102,7 @@ export function WalletTransferPanel({
     setIsSubmitting(true);
     try {
       await onCreateTransfer({
+        sheet,
         tanggal,
         fromWallet,
         toWallet,
@@ -117,7 +133,7 @@ export function WalletTransferPanel({
 
   return (
     <section
-      aria-label="Pindah Saldo Keluarga"
+      aria-label={`Pindah Saldo ${scopeLabel}`}
       className="bg-white border border-[#e7dfd8] rounded-[10px] overflow-hidden"
     >
       <div className="px-4 sm:px-6 py-3.5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -130,16 +146,16 @@ export function WalletTransferPanel({
           </span>
           <div className="flex flex-col gap-0.5 min-w-0">
             <h2 className="text-[14px] sm:text-[14.5px] font-semibold text-[#1f1718] leading-snug">
-              Pindah Saldo Keluarga
+              Pindah Saldo {scopeLabel}
             </h2>
             <p className="text-[12.5px] text-[#7a6c6d] leading-snug">
-              Geser uang antara Saldo Bank dan Saldo Cash tanpa menambah daftar transaksi keluarga.
+              Geser uang antara Saldo Bank {scopeLabel} dan Saldo Cash {scopeLabel} tanpa menambah daftar transaksi {scopeLower}.
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-          {!isLoading && transfers.length > 0 && (
+          {!isLoading && sheetTransfers.length > 0 && (
             <button
               type="button"
               onClick={() => {
@@ -154,7 +170,7 @@ export function WalletTransferPanel({
               }`}
             >
               <History className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Riwayat ({transfers.length})</span>
+              <span>Riwayat ({sheetTransfers.length})</span>
             </button>
           )}
           <button
@@ -196,7 +212,7 @@ export function WalletTransferPanel({
             </span>
             <div
               role="radiogroup"
-              aria-label="Pilih arah pemindahan saldo keluarga"
+              aria-label={`Pilih arah pemindahan saldo ${scopeLower}`}
               className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-1 bg-[#f2ebe5] border border-[#e7dfd8] rounded-lg"
             >
               <button
@@ -210,9 +226,9 @@ export function WalletTransferPanel({
                     : 'bg-transparent text-[#5c4f50] border-transparent font-medium hover:text-[#1f1718]'
                 }`}
               >
-                <span>Bank Keluarga</span>
+                <span>Bank {scopeLabel}</span>
                 <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Cash Keluarga</span>
+                <span>Cash {scopeLabel}</span>
               </button>
               <button
                 type="button"
@@ -225,9 +241,9 @@ export function WalletTransferPanel({
                     : 'bg-transparent text-[#5c4f50] border-transparent font-medium hover:text-[#1f1718]'
                 }`}
               >
-                <span>Cash Keluarga</span>
+                <span>Cash {scopeLabel}</span>
                 <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Bank Keluarga</span>
+                <span>Bank {scopeLabel}</span>
               </button>
             </div>
           </div>
@@ -353,7 +369,7 @@ export function WalletTransferPanel({
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
             <span className="text-[12px] text-[#7a6c6d]">
-              Total Saldo Keluarga tidak berubah dan daftar transaksi keluarga tidak terpengaruh.
+              Total Saldo {scopeLabel} tidak berubah dan daftar transaksi {scopeLower} tidak terpengaruh.
             </span>
             <button
               type="submit"
@@ -367,11 +383,11 @@ export function WalletTransferPanel({
         </form>
       )}
 
-      {showHistory && transfers.length > 0 && (
+      {showHistory && sheetTransfers.length > 0 && (
         <div className="border-t border-[#eee6df] px-4 sm:px-6 py-3.5 bg-[#faf7f5]">
           <div className="flex items-center justify-between gap-2 mb-2.5">
             <h3 className="text-[13px] font-semibold text-[#3a2f30]">
-              Riwayat Pindah Saldo (Terpisah dari Daftar Transaksi)
+              Riwayat Pindah Saldo {scopeLabel} (Terpisah dari Daftar Transaksi)
             </h3>
           </div>
           <div className="divide-y divide-[#eee6df] border border-[#e7dfd8] rounded-lg bg-white overflow-hidden">

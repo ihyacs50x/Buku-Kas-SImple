@@ -11,6 +11,7 @@ import {
 } from '../types/cashbook';
 import {
   formatDateDisplay,
+  formatReturnPct,
   formatRupiah,
   getRowWallet,
   getTodayLocalISO,
@@ -268,14 +269,16 @@ export function generateRecapPdf(input: PdfRecapInput): string {
 
 export function generateAssetsPdf(assets: AssetRecord[]): string {
   const doc = new jsPDF({
-    orientation: 'portrait',
+    orientation: 'landscape',
     unit: 'mm',
     format: 'a4',
   });
 
   const pageWidth = doc.internal.pageSize.getWidth();
   const marginX = 14;
-  const totalNilai = assets.reduce((sum, item) => sum + item.nilaiPokok, 0);
+  const totalNilaiPokok = assets.reduce((sum, item) => sum + item.nilaiPokok, 0);
+  const totalImbalHasil = assets.reduce((sum, item) => sum + (Number(item.imbalHasil) || 0), 0);
+  const totalNilaiAset = totalNilaiPokok + totalImbalHasil;
   const withDueCount = assets.filter((item) => Boolean(item.tanggalJatuhTempo)).length;
 
   // Maroon accent bar with thin champagne gold rule
@@ -308,13 +311,19 @@ export function generateAssetsPdf(assets: AssetRecord[]): string {
   autoTable(doc, {
     startY: 32,
     margin: { left: marginX, right: marginX },
-    head: [['Total Nilai Pokok', 'Jumlah Aset', 'Memiliki Jatuh Tempo']],
-    body: [[formatRupiah(totalNilai), String(assets.length), String(withDueCount)]],
+    head: [['Total Nilai Aset', 'Total Nilai Pokok', 'Total Imbal Hasil', 'Jumlah Aset', 'Berjangka']],
+    body: [[
+      formatRupiah(totalNilaiAset),
+      formatRupiah(totalNilaiPokok),
+      formatRupiah(totalImbalHasil),
+      String(assets.length),
+      String(withDueCount),
+    ]],
     theme: 'grid',
     styles: {
       font: 'helvetica',
-      fontSize: 9.5,
-      cellPadding: 3.4,
+      fontSize: 9.2,
+      cellPadding: 3.2,
       lineColor: [231, 223, 216],
       lineWidth: 0.25,
       textColor: [31, 23, 24],
@@ -327,9 +336,11 @@ export function generateAssetsPdf(assets: AssetRecord[]): string {
       halign: 'right',
     },
     columnStyles: {
-      0: { fontStyle: 'bold', halign: 'right' },
+      0: { fontStyle: 'bold', textColor: [88, 17, 30], halign: 'right' },
       1: { halign: 'right' },
-      2: { halign: 'right' },
+      2: { fontStyle: 'bold', textColor: totalImbalHasil > 0 ? [21, 128, 61] : [31, 23, 24], halign: 'right' },
+      3: { halign: 'right' },
+      4: { halign: 'right' },
     },
   });
 
@@ -341,26 +352,42 @@ export function generateAssetsPdf(assets: AssetRecord[]): string {
   doc.setTextColor(31, 23, 24);
   doc.text('Daftar Neraca Aset', marginX, startY);
 
-  const bodyRows = assets.map((item) => [
-    item.jenisAset,
-    item.lokasiProduk,
-    formatDateDisplay(item.tanggalBeli),
-    item.tanggalJatuhTempo ? formatDateDisplay(item.tanggalJatuhTempo) : '—',
-    formatRupiah(item.nilaiPokok),
-  ]);
+  const bodyRows = assets.map((item) => {
+    const imbal = Number(item.imbalHasil) || 0;
+    const pct = Number(item.imbalHasilPct) || 0;
+    let imbalLabel = '—';
+    if (imbal > 0 && pct > 0) {
+      imbalLabel = `${formatRupiah(imbal)}\n(${formatReturnPct(pct)})`;
+    } else if (imbal > 0) {
+      imbalLabel = formatRupiah(imbal);
+    } else if (pct > 0) {
+      imbalLabel = `${formatRupiah(0)}\n(${formatReturnPct(pct)})`;
+    }
+    return [
+      item.jenisAset,
+      item.lokasiProduk,
+      formatDateDisplay(item.tanggalBeli),
+      item.tanggalJatuhTempo ? formatDateDisplay(item.tanggalJatuhTempo) : '—',
+      formatRupiah(item.nilaiPokok),
+      imbalLabel,
+    ];
+  });
 
   autoTable(doc, {
     startY: startY + 3,
     margin: { left: marginX, right: marginX, bottom: 16 },
-    head: [['Jenis Aset', 'Lokasi / Produk', 'Tanggal Beli', 'Jatuh Tempo', 'Nilai Pokok']],
+    head: [['Jenis Aset', 'Lokasi / Produk', 'Tanggal Beli', 'Jatuh Tempo', 'Nilai Pokok', 'Imbal Hasil']],
     body: bodyRows,
-    foot: [['Total Nilai Pokok', `${assets.length} aset`, '', '', formatRupiah(totalNilai)]],
+    foot: [
+      ['Subtotal', `${assets.length} aset`, '', '', formatRupiah(totalNilaiPokok), formatRupiah(totalImbalHasil)],
+      ['Total Nilai Aset (Pokok + Imbal Hasil)', '', '', '', '', formatRupiah(totalNilaiAset)],
+    ],
     showHead: 'everyPage',
     showFoot: 'lastPage',
     theme: 'grid',
     styles: {
       font: 'helvetica',
-      fontSize: 8.5,
+      fontSize: 8.6,
       cellPadding: 2.8,
       lineColor: [231, 223, 216],
       lineWidth: 0.2,
@@ -380,20 +407,39 @@ export function generateAssetsPdf(assets: AssetRecord[]): string {
       halign: 'left',
     },
     columnStyles: {
-      0: { halign: 'left', cellWidth: 34 },
-      1: { halign: 'left', cellWidth: 56 },
-      2: { halign: 'left', cellWidth: 27 },
-      3: { halign: 'left', cellWidth: 27 },
-      4: { halign: 'right', fontStyle: 'bold' },
+      0: { halign: 'left', cellWidth: 46 },
+      1: { halign: 'left', cellWidth: 79 },
+      2: { halign: 'left', cellWidth: 30 },
+      3: { halign: 'left', cellWidth: 30 },
+      4: { halign: 'right', fontStyle: 'bold', cellWidth: 42 },
+      5: { halign: 'right', fontStyle: 'bold', cellWidth: 42 },
     },
     didParseCell(data) {
-      if ((data.section === 'head' || data.section === 'foot') && data.column.index === 4) {
+      if ((data.section === 'head' || data.section === 'foot') && (data.column.index === 4 || data.column.index === 5)) {
         data.cell.styles.halign = 'right';
+      }
+      if (data.section === 'foot' && data.row.index === 1) {
+        data.cell.styles.fillColor = [250, 245, 239];
+        data.cell.styles.textColor = [88, 17, 30];
+      }
+      if (data.section === 'foot' && data.row.index === 0 && data.column.index === 5 && totalImbalHasil > 0) {
+        data.cell.styles.textColor = [21, 128, 61];
       }
       if (data.section === 'body' && data.column.index === 3) {
         const asset = assets[data.row.index];
         if (!asset.tanggalJatuhTempo) {
           data.cell.styles.textColor = [156, 142, 143];
+        }
+      }
+      if (data.section === 'body' && data.column.index === 5) {
+        const asset = assets[data.row.index];
+        const imbal = Number(asset.imbalHasil) || 0;
+        const pct = Number(asset.imbalHasilPct) || 0;
+        if (imbal > 0 || pct > 0) {
+          data.cell.styles.textColor = [21, 128, 61];
+        } else {
+          data.cell.styles.textColor = [156, 142, 143];
+          data.cell.styles.fontStyle = 'normal';
         }
       }
     },
@@ -959,6 +1005,10 @@ export interface OverallRecapPdfInput {
   cashCount: number;
   usahaSaldo: number;
   usahaCount: number;
+  usahaBankSaldo?: number;
+  usahaBankCount?: number;
+  usahaCashSaldo?: number;
+  usahaCashCount?: number;
   assets: AssetRecord[];
   targets: TargetRecord[];
   debts: DebtRecord[];
@@ -973,13 +1023,19 @@ export function generateOverallRecapPdf(input: OverallRecapPdfInput): string {
     cashCount,
     usahaSaldo,
     usahaCount,
+    usahaBankSaldo,
+    usahaBankCount,
+    usahaCashSaldo,
+    usahaCashCount,
     assets,
     targets,
     debts,
     receivables,
   } = input;
 
-  const asetTotal = assets.reduce((sum, a) => sum + a.nilaiPokok, 0);
+  const asetPokok = assets.reduce((sum, a) => sum + a.nilaiPokok, 0);
+  const asetImbalHasil = assets.reduce((sum, a) => sum + (Number(a.imbalHasil) || 0), 0);
+  const asetTotal = asetPokok + asetImbalHasil;
   const totalKekayaan = bankSaldo + cashSaldo + usahaSaldo + asetTotal;
 
   const targetKebutuhan = targets.reduce((sum, t) => sum + t.kebutuhanDana, 0);
@@ -1049,10 +1105,20 @@ export function generateOverallRecapPdf(input: OverallRecapPdfInput): string {
     body: [
       ['Saldo Bank Keluarga', `${bankCount} transaksi`, formatRupiah(bankSaldo)],
       ['Saldo Cash Keluarga', `${cashCount} transaksi`, formatRupiah(cashSaldo)],
-      ['Saldo Kas Usaha', `${usahaCount} transaksi`, formatRupiah(usahaSaldo)],
-      ['Neraca Aset (Nilai Pokok)', `${assets.length} aset tercatat`, formatRupiah(asetTotal)],
+      ...(usahaBankSaldo !== undefined && usahaCashSaldo !== undefined
+        ? [
+            ['Saldo Bank Usaha', `${usahaBankCount ?? 0} transaksi`, formatRupiah(usahaBankSaldo)],
+            ['Saldo Cash Usaha', `${usahaCashCount ?? 0} transaksi`, formatRupiah(usahaCashSaldo)],
+          ]
+        : [['Saldo Kas Usaha', `${usahaCount} transaksi`, formatRupiah(usahaSaldo)]]),
+      ['Neraca Aset (Nilai Pokok)', `${assets.length} aset tercatat`, formatRupiah(asetPokok)],
+      [
+        'Imbal Hasil Aset',
+        `${assets.filter((a) => (Number(a.imbalHasil) || 0) > 0).length} aset berimbal hasil`,
+        formatRupiah(asetImbalHasil),
+      ],
     ],
-    foot: [['Total Keseluruhan Kekayaan', 'Bank + Cash + Usaha + Aset', formatRupiah(totalKekayaan)]],
+    foot: [['Total Keseluruhan Kekayaan', 'Bank + Cash + Usaha + Pokok & Imbal Hasil Aset', formatRupiah(totalKekayaan)]],
     theme: 'grid',
     styles: {
       font: 'helvetica',

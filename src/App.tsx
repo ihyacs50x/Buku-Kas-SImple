@@ -411,12 +411,7 @@ export default function App() {
               sheet === 'kasKeluarga' && isAllocationCategory(d.category)
                 ? d.category
                 : null,
-            wallet:
-              sheet === 'kasKeluarga'
-                ? isWalletKey(d.wallet)
-                  ? d.wallet
-                  : 'bank'
-                : null,
+            wallet: isWalletKey(d.wallet) ? d.wallet : 'bank',
             masuk: Number(d.masuk) || 0,
             keluar: Number(d.keluar) || 0,
             createdAtMs: toMillis(d.createdAt),
@@ -484,6 +479,8 @@ export default function App() {
             jenisAset: String(d.jenisAset || ''),
             lokasiProduk: String(d.lokasiProduk || ''),
             nilaiPokok: Number(d.nilaiPokok) || 0,
+            imbalHasil: Number(d.imbalHasil) || 0,
+            imbalHasilPct: Number(d.imbalHasilPct) || 0,
             tanggalBeli: String(d.tanggalBeli || ''),
             tanggalJatuhTempo:
               typeof d.tanggalJatuhTempo === 'string' && d.tanggalJatuhTempo.trim()
@@ -641,6 +638,7 @@ export default function App() {
           list.push({
             id: docSnap.id,
             ownerId: String(d.ownerId || uid),
+            sheet: d.sheet === 'kasUsaha' ? 'kasUsaha' : 'kasKeluarga',
             tanggal: String(d.tanggal || ''),
             fromWallet,
             toWallet,
@@ -843,16 +841,18 @@ export default function App() {
   );
 
   const walletBalances = useMemo(
-    () => computeWalletBalances(kasKeluargaRaw, walletTransfers),
+    () => computeWalletBalances(kasKeluargaRaw, walletTransfers, 'kasKeluarga'),
     [kasKeluargaRaw, walletTransfers],
   );
   const totalKeluargaSaldo = walletBalances.bankSaldo + walletBalances.cashSaldo;
   const totalKeluargaCount = walletBalances.bankCount + walletBalances.cashCount;
 
-  const usahaSaldo = useMemo(
-    () => kasUsahaRaw.reduce((sum, tx) => sum + (tx.masuk - tx.keluar), 0),
-    [kasUsahaRaw],
+  const usahaWalletBalances = useMemo(
+    () => computeWalletBalances(kasUsahaRaw, walletTransfers, 'kasUsaha'),
+    [kasUsahaRaw, walletTransfers],
   );
+  const usahaSaldo = usahaWalletBalances.bankSaldo + usahaWalletBalances.cashSaldo;
+  const usahaTotalCount = usahaWalletBalances.bankCount + usahaWalletBalances.cashCount;
 
   const jumpToOverallRecap = () => {
     setActiveTab('home');
@@ -1187,10 +1187,11 @@ export default function App() {
   };
 
   const handleCreateWalletTransfer = async (input: WalletTransferInput) => {
+    const scope = input.sheet === 'kasUsaha' ? 'Usaha' : 'Keluarga';
     const dirLabel =
       input.fromWallet === 'bank'
-        ? 'Saldo Bank → Saldo Cash'
-        : 'Saldo Cash → Saldo Bank';
+        ? `Saldo Bank ${scope} → Saldo Cash ${scope}`
+        : `Saldo Cash ${scope} → Saldo Bank ${scope}`;
     if (isDemoMode) {
       applyDemoStore(demoCreateWalletTransfer(getCurrentDemoStore(), input));
       showToast(`Pindah saldo (${dirLabel}) berhasil disimpan di Mode Demo.`);
@@ -1453,7 +1454,11 @@ export default function App() {
             cashSaldo={walletBalances.cashSaldo}
             cashCount={walletBalances.cashCount}
             usahaSaldo={usahaSaldo}
-            usahaCount={kasUsahaRaw.length}
+            usahaCount={usahaTotalCount}
+            usahaBankSaldo={usahaWalletBalances.bankSaldo}
+            usahaBankCount={usahaWalletBalances.bankCount}
+            usahaCashSaldo={usahaWalletBalances.cashSaldo}
+            usahaCashCount={usahaWalletBalances.cashCount}
             assets={assets}
             targets={targets}
             debts={debts}
@@ -1515,126 +1520,108 @@ export default function App() {
         ) : (
           <>
         {/* Active Balance Panel */}
-        {activeSheet === 'kasKeluarga' ? (
-          <section
-            aria-label="Ringkasan Saldo Keluarga"
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4"
-          >
-            <div className="sm:col-span-2 lg:col-span-1 bg-[#58111e] border border-[#58111e] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5.5 flex items-end justify-between gap-4 flex-wrap">
-              <div className="flex flex-col gap-1.5 min-w-0">
-                <span className="text-[13px] font-medium text-[#ead8b6]">
-                  Total Saldo Keluarga
-                </span>
-                {isLoadingData || (!profileReady && !syncError) ? (
-                  <div className="h-8 w-40 max-w-full rounded-md bg-white/15 animate-pulse" />
-                ) : (
-                  <div
-                    aria-live="polite"
-                    className={`font-mono tabular-nums text-[clamp(21px,2.2vw,27px)] font-semibold tracking-tight leading-tight break-words ${
-                      totalKeluargaSaldo < 0 ? 'text-[#fecaca]' : 'text-white'
-                    }`}
-                  >
-                    {formatRupiah(totalKeluargaSaldo)}
-                  </div>
-                )}
-              </div>
-              <span className="text-[13px] text-[#e7d6d9] whitespace-nowrap tabular-nums">
-                {isLoadingData || (!profileReady && !syncError)
-                  ? 'Memuat...'
-                  : `${totalKeluargaCount} transaksi`}
-              </span>
-            </div>
+        {(() => {
+          const isUsaha = activeSheet === 'kasUsaha';
+          const activeWallets = isUsaha ? usahaWalletBalances : walletBalances;
+          const activeTotalSaldo = isUsaha ? usahaSaldo : totalKeluargaSaldo;
+          const activeTotalCount = isUsaha ? usahaTotalCount : totalKeluargaCount;
+          const scopeLabel = isUsaha ? 'Usaha' : 'Keluarga';
 
-            <div className="bg-white border border-[#e7dfd8] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5.5 flex items-end justify-between gap-4 flex-wrap">
-              <div className="flex flex-col gap-1.5 min-w-0">
-                <span className="text-[13px] font-medium text-[#7a6c6d]">
-                  Saldo Bank Keluarga
-                </span>
-                {isLoadingData || (!profileReady && !syncError) ? (
-                  <div className="skeleton-bar h-8 w-40 max-w-full rounded-md" />
-                ) : (
-                  <div
-                    aria-live="polite"
-                    className={`font-mono tabular-nums text-[clamp(21px,2.2vw,27px)] font-semibold tracking-tight leading-tight break-words ${
-                      walletBalances.bankSaldo < 0 ? 'text-[#c81e1e]' : 'text-[#1f1718]'
-                    }`}
-                  >
-                    {formatRupiah(walletBalances.bankSaldo)}
+          return (
+            <>
+              <section
+                aria-label={`Ringkasan Saldo ${scopeLabel}`}
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4"
+              >
+                <div className="sm:col-span-2 lg:col-span-1 bg-[#58111e] border border-[#58111e] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5.5 flex items-end justify-between gap-4 flex-wrap">
+                  <div className="flex flex-col gap-1.5 min-w-0">
+                    <span className="text-[13px] font-medium text-[#ead8b6]">
+                      Total Saldo {scopeLabel}
+                    </span>
+                    {isLoadingData || (!profileReady && !syncError) ? (
+                      <div className="h-8 w-40 max-w-full rounded-md bg-white/15 animate-pulse" />
+                    ) : (
+                      <div
+                        aria-live="polite"
+                        className={`font-mono tabular-nums text-[clamp(21px,2.2vw,27px)] font-semibold tracking-tight leading-tight break-words ${
+                          activeTotalSaldo < 0 ? 'text-[#fecaca]' : 'text-white'
+                        }`}
+                      >
+                        {formatRupiah(activeTotalSaldo)}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-              <span className="text-[13px] text-[#7a6c6d] whitespace-nowrap tabular-nums">
-                {isLoadingData || (!profileReady && !syncError)
-                  ? 'Memuat...'
-                  : `${walletBalances.bankCount} transaksi`}
-              </span>
-            </div>
-
-            <div className="bg-white border border-[#e7dfd8] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5.5 flex items-end justify-between gap-4 flex-wrap">
-              <div className="flex flex-col gap-1.5 min-w-0">
-                <span className="text-[13px] font-medium text-[#7a6c6d]">
-                  Saldo Cash Keluarga
-                </span>
-                {isLoadingData || (!profileReady && !syncError) ? (
-                  <div className="skeleton-bar h-8 w-40 max-w-full rounded-md" />
-                ) : (
-                  <div
-                    aria-live="polite"
-                    className={`font-mono tabular-nums text-[clamp(21px,2.2vw,27px)] font-semibold tracking-tight leading-tight break-words ${
-                      walletBalances.cashSaldo < 0 ? 'text-[#c81e1e]' : 'text-[#1f1718]'
-                    }`}
-                  >
-                    {formatRupiah(walletBalances.cashSaldo)}
-                  </div>
-                )}
-              </div>
-              <span className="text-[13px] text-[#7a6c6d] whitespace-nowrap tabular-nums">
-                {isLoadingData || (!profileReady && !syncError)
-                  ? 'Memuat...'
-                  : `${walletBalances.cashCount} transaksi`}
-              </span>
-            </div>
-          </section>
-        ) : (
-          <section
-            aria-label="Ringkasan Saldo"
-            className="bg-white border border-[#e7dfd8] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5.5 flex items-end justify-between gap-4 flex-wrap"
-          >
-            <div className="flex flex-col gap-1.5 min-w-0">
-              <span className="text-[13px] font-medium text-[#7a6c6d]">
-                {meta.saldoLabel}
-              </span>
-              {isLoadingData || (!profileReady && !syncError) ? (
-                <div className="skeleton-bar h-9 w-52 max-w-full rounded-md" />
-              ) : (
-                <div
-                  aria-live="polite"
-                  className={`font-mono tabular-nums text-[clamp(26px,3.2vw,34px)] font-semibold tracking-tight leading-tight break-words ${
-                    currentSaldo < 0 ? 'text-[#c81e1e]' : 'text-[#1f1718]'
-                  }`}
-                >
-                  {formatRupiah(currentSaldo)}
+                  <span className="text-[13px] text-[#e7d6d9] whitespace-nowrap tabular-nums">
+                    {isLoadingData || (!profileReady && !syncError)
+                      ? 'Memuat...'
+                      : `${activeTotalCount} transaksi`}
+                  </span>
                 </div>
-              )}
-            </div>
-            <span className="text-[13px] text-[#7a6c6d] whitespace-nowrap tabular-nums">
-              {isLoadingData || (!profileReady && !syncError)
-                ? 'Memuat...'
-                : `${activeRows.length} transaksi`}
-            </span>
-          </section>
-        )}
 
-        {activeSheet === 'kasKeluarga' && (
-          <WalletTransferPanel
-            bankSaldo={walletBalances.bankSaldo}
-            cashSaldo={walletBalances.cashSaldo}
-            transfers={walletTransfers}
-            isLoading={isLoadingTransfers || (!profileReady && !syncError)}
-            onCreateTransfer={handleCreateWalletTransfer}
-            onDeleteTransfer={handleDeleteWalletTransfer}
-          />
-        )}
+                <div className="bg-white border border-[#e7dfd8] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5.5 flex items-end justify-between gap-4 flex-wrap">
+                  <div className="flex flex-col gap-1.5 min-w-0">
+                    <span className="text-[13px] font-medium text-[#7a6c6d]">
+                      Saldo Bank {scopeLabel}
+                    </span>
+                    {isLoadingData || (!profileReady && !syncError) ? (
+                      <div className="skeleton-bar h-8 w-40 max-w-full rounded-md" />
+                    ) : (
+                      <div
+                        aria-live="polite"
+                        className={`font-mono tabular-nums text-[clamp(21px,2.2vw,27px)] font-semibold tracking-tight leading-tight break-words ${
+                          activeWallets.bankSaldo < 0 ? 'text-[#c81e1e]' : 'text-[#1f1718]'
+                        }`}
+                      >
+                        {formatRupiah(activeWallets.bankSaldo)}
+                      </div>
+                    )}
+                  </div>
+                  <span className="text-[13px] text-[#7a6c6d] whitespace-nowrap tabular-nums">
+                    {isLoadingData || (!profileReady && !syncError)
+                      ? 'Memuat...'
+                      : `${activeWallets.bankCount} transaksi`}
+                  </span>
+                </div>
+
+                <div className="bg-white border border-[#e7dfd8] rounded-[10px] px-5 sm:px-6 py-4.5 sm:py-5.5 flex items-end justify-between gap-4 flex-wrap">
+                  <div className="flex flex-col gap-1.5 min-w-0">
+                    <span className="text-[13px] font-medium text-[#7a6c6d]">
+                      Saldo Cash {scopeLabel}
+                    </span>
+                    {isLoadingData || (!profileReady && !syncError) ? (
+                      <div className="skeleton-bar h-8 w-40 max-w-full rounded-md" />
+                    ) : (
+                      <div
+                        aria-live="polite"
+                        className={`font-mono tabular-nums text-[clamp(21px,2.2vw,27px)] font-semibold tracking-tight leading-tight break-words ${
+                          activeWallets.cashSaldo < 0 ? 'text-[#c81e1e]' : 'text-[#1f1718]'
+                        }`}
+                      >
+                        {formatRupiah(activeWallets.cashSaldo)}
+                      </div>
+                    )}
+                  </div>
+                  <span className="text-[13px] text-[#7a6c6d] whitespace-nowrap tabular-nums">
+                    {isLoadingData || (!profileReady && !syncError)
+                      ? 'Memuat...'
+                      : `${activeWallets.cashCount} transaksi`}
+                  </span>
+                </div>
+              </section>
+
+              <WalletTransferPanel
+                key={activeSheet}
+                sheet={activeSheet}
+                bankSaldo={activeWallets.bankSaldo}
+                cashSaldo={activeWallets.cashSaldo}
+                transfers={walletTransfers}
+                isLoading={isLoadingTransfers || (!profileReady && !syncError)}
+                onCreateTransfer={handleCreateWalletTransfer}
+                onDeleteTransfer={handleDeleteWalletTransfer}
+              />
+            </>
+          );
+        })()}
 
         <EntryForm
           activeSheet={activeSheet}

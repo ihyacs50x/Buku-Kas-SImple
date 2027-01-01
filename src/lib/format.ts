@@ -4,6 +4,7 @@ import {
   AllocationCategoryMeta,
   AllocationRatios,
   DATE_PATTERN,
+  SheetKey,
   TransactionRecord,
   TransactionWithBalance,
   VALID_CATEGORIES,
@@ -18,6 +19,10 @@ const idrFormatter = new Intl.NumberFormat('id-ID', {
 
 const pctFormatter = new Intl.NumberFormat('id-ID', {
   maximumFractionDigits: 1,
+});
+
+const returnPctFormatter = new Intl.NumberFormat('id-ID', {
+  maximumFractionDigits: 2,
 });
 
 const dateFormatter = new Intl.DateTimeFormat('id-ID', {
@@ -54,6 +59,38 @@ export function parseMoneyDigits(formatted: string): number {
 export function formatPct(value: number): string {
   const n = Number(value) || 0;
   return `${pctFormatter.format(n)}%`;
+}
+
+export function formatReturnPct(value: number): string {
+  const n = Number(value) || 0;
+  return `${returnPctFormatter.format(n)}%`;
+}
+
+export function formatReturnPctInput(value: number): string {
+  const n = Math.round((Number(value) || 0) * 100) / 100;
+  if (n <= 0) return '';
+  return String(n).replace('.', ',');
+}
+
+export function sanitizeReturnPctText(raw: string): string {
+  const cleaned = raw.replace(/[^0-9.,]/g, '').replace(/\./g, ',');
+  const firstComma = cleaned.indexOf(',');
+  if (firstComma === -1) return cleaned.slice(0, 4);
+  const intPart = cleaned.slice(0, firstComma).slice(0, 4);
+  const decPart = cleaned.slice(firstComma + 1).replace(/,/g, '').slice(0, 2);
+  return `${intPart},${decPart}`;
+}
+
+export function parseReturnPct(raw: string | number | undefined | null): number {
+  if (typeof raw === 'number') {
+    if (!Number.isFinite(raw) || raw < 0) return 0;
+    return Math.min(Math.round(raw * 100) / 100, 1000);
+  }
+  const text = String(raw || '').trim().replace(/\s+/g, '').replace(',', '.');
+  if (!text) return 0;
+  const num = Number(text);
+  if (!Number.isFinite(num) || num < 0) return 0;
+  return Math.min(Math.round(num * 100) / 100, 1000);
 }
 
 export function getTodayLocalISO(): string {
@@ -173,13 +210,16 @@ export function isWalletKey(value: unknown): value is WalletKey {
 
 export function getRowWallet(
   row: Pick<TransactionRecord, 'sheet' | 'wallet'>,
-): WalletKey | null {
-  if (row.sheet !== 'kasKeluarga') return null;
+): WalletKey {
   return isWalletKey(row.wallet) ? row.wallet : 'bank';
 }
 
-export function getWalletLabel(wallet: WalletKey): string {
-  return wallet === 'cash' ? 'Saldo Cash Keluarga' : 'Saldo Bank Keluarga';
+export function getWalletLabel(
+  wallet: WalletKey,
+  sheet: SheetKey = 'kasKeluarga',
+): string {
+  const suffix = sheet === 'kasUsaha' ? 'Usaha' : 'Keluarga';
+  return wallet === 'cash' ? `Saldo Cash ${suffix}` : `Saldo Bank ${suffix}`;
 }
 
 export function getWalletShortLabel(wallet: WalletKey): string {
@@ -189,6 +229,7 @@ export function getWalletShortLabel(wallet: WalletKey): string {
 export function computeWalletBalances(
   rows: TransactionRecord[],
   transfers: WalletTransferRecord[] = [],
+  sheet: SheetKey = 'kasKeluarga',
 ): {
   bankSaldo: number;
   bankCount: number;
@@ -201,7 +242,7 @@ export function computeWalletBalances(
   let cashCount = 0;
 
   for (const row of rows) {
-    if (row.sheet !== 'kasKeluarga') continue;
+    if (row.sheet !== sheet) continue;
     const delta = row.masuk - row.keluar;
     if (getRowWallet(row) === 'cash') {
       cashSaldo += delta;
@@ -213,6 +254,8 @@ export function computeWalletBalances(
   }
 
   for (const tr of transfers) {
+    const trSheet: SheetKey = tr.sheet === 'kasUsaha' ? 'kasUsaha' : 'kasKeluarga';
+    if (trSheet !== sheet) continue;
     const amount = Number(tr.amount) || 0;
     if (amount <= 0 || tr.fromWallet === tr.toWallet) continue;
     if (tr.fromWallet === 'bank' && tr.toWallet === 'cash') {

@@ -51,6 +51,10 @@ service cloud.firestore {
       return (val is int || val is float) && val >= 0 && val <= 999999999999;
     }
 
+    function isValidReturnPct(val) {
+      return (val is int || val is float) && val >= 0 && val <= 1000;
+    }
+
     function isValidCategory(val) {
       return val == null || val in ['donates', 'invests', 'wants', 'needs'];
     }
@@ -103,22 +107,24 @@ service cloud.firestore {
         && isValidAmount(data.masuk)
         && isValidAmount(data.keluar)
         && (data.masuk > 0 || data.keluar > 0)
-        && (data.sheet != 'kasUsaha' || (data.category == null && data.wallet == null))
-        && (data.sheet != 'kasKeluarga' || data.wallet in ['bank', 'cash'])
+        && data.wallet in ['bank', 'cash']
+        && (data.sheet != 'kasUsaha' || data.category == null)
         && (!(data.sheet == 'kasKeluarga' && data.keluar > 0) || data.category in ['donates', 'invests', 'wants', 'needs'])
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
     function isValidAsset(data, userId) {
-      return data.keys().hasAll(['ownerId', 'jenisAset', 'lokasiProduk', 'nilaiPokok', 'tanggalBeli', 'tanggalJatuhTempo', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'jenisAset', 'lokasiProduk', 'nilaiPokok', 'tanggalBeli', 'tanggalJatuhTempo', 'createdAt', 'updatedAt'])
+      return data.keys().hasAll(['ownerId', 'jenisAset', 'lokasiProduk', 'nilaiPokok', 'imbalHasil', 'imbalHasilPct', 'tanggalBeli', 'tanggalJatuhTempo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'jenisAset', 'lokasiProduk', 'nilaiPokok', 'imbalHasil', 'imbalHasilPct', 'tanggalBeli', 'tanggalJatuhTempo', 'createdAt', 'updatedAt'])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
         && data.ownerId == userId
         && isValidString(data.jenisAset, 1, 80)
         && isValidString(data.lokasiProduk, 1, 160)
         && isValidAmount(data.nilaiPokok)
+        && isValidAmount(data.imbalHasil)
+        && isValidReturnPct(data.imbalHasilPct)
         && isValidDate(data.tanggalBeli)
         && isValidOptionalDate(data.tanggalJatuhTempo)
         && data.createdAt is timestamp
@@ -170,11 +176,12 @@ service cloud.firestore {
     }
 
     function isValidWalletTransfer(data, userId) {
-      return data.keys().hasAll(['ownerId', 'tanggal', 'fromWallet', 'toWallet', 'amount', 'keterangan', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'tanggal', 'fromWallet', 'toWallet', 'amount', 'keterangan', 'createdAt', 'updatedAt'])
+      return data.keys().hasAll(['ownerId', 'sheet', 'tanggal', 'fromWallet', 'toWallet', 'amount', 'keterangan', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'sheet', 'tanggal', 'fromWallet', 'toWallet', 'amount', 'keterangan', 'createdAt', 'updatedAt'])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
         && data.ownerId == userId
+        && data.sheet in ['kasKeluarga', 'kasUsaha']
         && isValidDate(data.tanggal)
         && data.fromWallet in ['bank', 'cash']
         && data.toWallet in ['bank', 'cash']
@@ -283,7 +290,7 @@ service cloud.firestore {
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['jenisAset', 'lokasiProduk', 'nilaiPokok', 'tanggalBeli', 'tanggalJatuhTempo', 'updatedAt']);
+          && incoming().diff(existing()).affectedKeys().hasOnly(['jenisAset', 'lokasiProduk', 'nilaiPokok', 'imbalHasil', 'imbalHasilPct', 'tanggalBeli', 'tanggalJatuhTempo', 'updatedAt']);
 
         allow delete: if isVerified() && isValidId(userId) && isValidId(assetId) && isOwner(userId);
       }
@@ -389,6 +396,7 @@ service cloud.firestore {
           && isOwner(userId)
           && isValidWalletTransfer(incoming(), userId)
           && incoming().ownerId == existing().ownerId
+          && incoming().sheet == existing().sheet
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly(['tanggal', 'fromWallet', 'toWallet', 'amount', 'keterangan', 'updatedAt']);

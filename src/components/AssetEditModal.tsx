@@ -6,7 +6,13 @@ import {
   MAX_ASSET_LOCATION_LEN,
   MAX_ASSET_TYPE_LEN,
 } from '../types/cashbook';
-import { formatMoneyDigits, parseMoneyDigits } from '../lib/format';
+import {
+  formatMoneyDigits,
+  formatReturnPctInput,
+  parseMoneyDigits,
+  parseReturnPct,
+  sanitizeReturnPctText,
+} from '../lib/format';
 
 interface AssetEditModalProps {
   asset: AssetRecord | null;
@@ -18,6 +24,9 @@ export function AssetEditModal({ asset, onClose, onSave }: AssetEditModalProps) 
   const [jenisAset, setJenisAset] = useState('');
   const [lokasiProduk, setLokasiProduk] = useState('');
   const [nilaiText, setNilaiText] = useState('');
+  const [imbalText, setImbalText] = useState('');
+  const [imbalPctText, setImbalPctText] = useState('');
+  const [lastImbalEdited, setLastImbalEdited] = useState<'amount' | 'pct' | null>(null);
   const [tanggalBeli, setTanggalBeli] = useState('');
   const [tanggalJatuhTempo, setTanggalJatuhTempo] = useState('');
   const [error, setError] = useState('');
@@ -28,6 +37,11 @@ export function AssetEditModal({ asset, onClose, onSave }: AssetEditModalProps) 
     setJenisAset(asset.jenisAset);
     setLokasiProduk(asset.lokasiProduk);
     setNilaiText(asset.nilaiPokok > 0 ? formatMoneyDigits(String(asset.nilaiPokok)) : '0');
+    const imbalVal = Number(asset.imbalHasil) || 0;
+    const pctVal = Number(asset.imbalHasilPct) || 0;
+    setImbalText(imbalVal > 0 ? formatMoneyDigits(String(imbalVal)) : '');
+    setImbalPctText(pctVal > 0 ? formatReturnPctInput(pctVal) : '');
+    setLastImbalEdited(imbalVal > 0 ? 'amount' : pctVal > 0 ? 'pct' : null);
     setTanggalBeli(asset.tanggalBeli);
     setTanggalJatuhTempo(asset.tanggalJatuhTempo || '');
     setError('');
@@ -44,6 +58,55 @@ export function AssetEditModal({ asset, onClose, onSave }: AssetEditModalProps) 
 
   if (!asset) return null;
 
+  const handleNilaiPokokChange = (raw: string) => {
+    const formatted = formatMoneyDigits(raw);
+    setNilaiText(formatted);
+    const pokok = parseMoneyDigits(formatted);
+    if (pokok > 0) {
+      if (lastImbalEdited === 'pct' && imbalPctText.trim()) {
+        const pct = parseReturnPct(imbalPctText);
+        const computed = Math.round((pokok * pct) / 100);
+        setImbalText(computed > 0 ? formatMoneyDigits(String(computed)) : '');
+      } else if (lastImbalEdited === 'amount' && imbalText.trim()) {
+        const amount = parseMoneyDigits(imbalText);
+        const pct = Math.min(1000, Math.round((amount / pokok) * 10000) / 100);
+        setImbalPctText(pct > 0 ? formatReturnPctInput(pct) : '');
+      }
+    }
+  };
+
+  const handleImbalAmountChange = (raw: string) => {
+    const formatted = formatMoneyDigits(raw);
+    setImbalText(formatted);
+    setLastImbalEdited(formatted ? 'amount' : null);
+    const pokok = parseMoneyDigits(nilaiText);
+    if (pokok > 0) {
+      const amount = parseMoneyDigits(formatted);
+      if (amount > 0) {
+        const pct = Math.min(1000, Math.round((amount / pokok) * 10000) / 100);
+        setImbalPctText(formatReturnPctInput(pct));
+      } else {
+        setImbalPctText('');
+      }
+    }
+  };
+
+  const handleImbalPctChange = (raw: string) => {
+    const cleaned = sanitizeReturnPctText(raw);
+    setImbalPctText(cleaned);
+    setLastImbalEdited(cleaned ? 'pct' : null);
+    const pokok = parseMoneyDigits(nilaiText);
+    if (pokok > 0) {
+      const pct = parseReturnPct(cleaned);
+      if (pct > 0) {
+        const computed = Math.round((pokok * pct) / 100);
+        setImbalText(computed > 0 ? formatMoneyDigits(String(computed)) : '');
+      } else {
+        setImbalText('');
+      }
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSaving) return;
@@ -53,6 +116,8 @@ export function AssetEditModal({ asset, onClose, onSave }: AssetEditModalProps) 
     const cleanBeli = tanggalBeli.trim();
     const cleanDue = tanggalJatuhTempo.trim();
     const nilaiPokok = parseMoneyDigits(nilaiText);
+    const imbalHasil = parseMoneyDigits(imbalText);
+    const imbalHasilPct = parseReturnPct(imbalPctText);
 
     if (!cleanJenis) {
       setError('Jenis aset wajib diisi.');
@@ -74,6 +139,8 @@ export function AssetEditModal({ asset, onClose, onSave }: AssetEditModalProps) 
         jenisAset: cleanJenis,
         lokasiProduk: cleanLokasi,
         nilaiPokok,
+        imbalHasil,
+        imbalHasilPct,
         tanggalBeli: cleanBeli,
         tanggalJatuhTempo: cleanDue || null,
       });
@@ -157,11 +224,67 @@ export function AssetEditModal({ asset, onClose, onSave }: AssetEditModalProps) 
                 type="text"
                 inputMode="numeric"
                 value={nilaiText}
-                onChange={(e) => setNilaiText(formatMoneyDigits(e.target.value))}
+                onChange={(e) => handleNilaiPokokChange(e.target.value)}
                 placeholder="0"
                 autoComplete="off"
                 className="w-full h-11 sm:h-10 pl-9 pr-3 bg-white border border-[#d6cbc4] rounded-lg text-right font-mono tabular-nums text-sm text-[#1f1718] placeholder:text-[#9c8e8f] outline-none hover:border-[#b9aba2] focus:border-[#6b1122] focus:ring-3 focus:ring-[#6b1122]/15"
               />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="flex flex-col gap-1.5 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="editImbalHasil" className="text-[13px] font-medium text-[#5c4f50]">
+                  Imbal Hasil (Rp)
+                </label>
+                <span className="text-[11.5px] text-[#9c8e8f]">Opsional</span>
+              </div>
+              <div className="relative flex items-center">
+                <span
+                  aria-hidden="true"
+                  className="absolute left-3 font-mono text-[12.5px] font-medium text-[#7a6c6d] pointer-events-none select-none"
+                >
+                  Rp
+                </span>
+                <input
+                  id="editImbalHasil"
+                  type="text"
+                  inputMode="numeric"
+                  value={imbalText}
+                  onChange={(e) => handleImbalAmountChange(e.target.value)}
+                  placeholder="0"
+                  autoComplete="off"
+                  className="w-full h-11 sm:h-10 pl-9 pr-3 bg-white border border-[#d6cbc4] rounded-lg text-right font-mono tabular-nums text-sm text-[#1f1718] placeholder:text-[#9c8e8f] outline-none hover:border-[#b9aba2] focus:border-[#6b1122] focus:ring-3 focus:ring-[#6b1122]/15"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="editImbalHasilPct" className="text-[13px] font-medium text-[#5c4f50]">
+                  Imbal Hasil (%)
+                </label>
+                <span className="text-[11.5px] text-[#9c8e8f]">Opsional</span>
+              </div>
+              <div className="relative flex items-center">
+                <input
+                  id="editImbalHasilPct"
+                  type="text"
+                  inputMode="decimal"
+                  value={imbalPctText}
+                  onChange={(e) => handleImbalPctChange(e.target.value)}
+                  placeholder="0"
+                  autoComplete="off"
+                  className="w-full h-11 sm:h-10 pl-3 pr-8 bg-white border border-[#d6cbc4] rounded-lg text-right font-mono tabular-nums text-sm text-[#1f1718] placeholder:text-[#9c8e8f] outline-none hover:border-[#b9aba2] focus:border-[#6b1122] focus:ring-3 focus:ring-[#6b1122]/15"
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute right-3 font-mono text-[12.5px] font-medium text-[#7a6c6d] pointer-events-none select-none"
+                >
+                  %
+                </span>
+              </div>
             </div>
           </div>
 

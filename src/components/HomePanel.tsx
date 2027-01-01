@@ -25,6 +25,10 @@ interface HomePanelProps {
   cashCount: number;
   usahaSaldo: number;
   usahaCount: number;
+  usahaBankSaldo: number;
+  usahaBankCount: number;
+  usahaCashSaldo: number;
+  usahaCashCount: number;
   assets: AssetRecord[];
   targets: TargetRecord[];
   debts: DebtRecord[];
@@ -46,6 +50,10 @@ export function HomePanel({
   cashCount,
   usahaSaldo,
   usahaCount,
+  usahaBankSaldo,
+  usahaBankCount,
+  usahaCashSaldo,
+  usahaCashCount,
   assets,
   targets,
   debts,
@@ -66,7 +74,9 @@ export function HomePanel({
 
   const summary = useMemo(() => {
     const keluargaSaldo = bankSaldo + cashSaldo;
-    const asetTotal = assets.reduce((sum, item) => sum + item.nilaiPokok, 0);
+    const asetPokok = assets.reduce((sum, item) => sum + item.nilaiPokok, 0);
+    const asetImbalHasil = assets.reduce((sum, item) => sum + (Number(item.imbalHasil) || 0), 0);
+    const asetTotal = asetPokok + asetImbalHasil;
     const totalKekayaan = keluargaSaldo + usahaSaldo + asetTotal;
 
     const targetKebutuhan = targets.reduce((sum, t) => sum + t.kebutuhanDana, 0);
@@ -88,6 +98,8 @@ export function HomePanel({
 
     return {
       keluargaSaldo,
+      asetPokok,
+      asetImbalHasil,
       asetTotal,
       totalKekayaan,
       targetKebutuhan,
@@ -116,6 +128,10 @@ export function HomePanel({
         cashCount,
         usahaSaldo,
         usahaCount,
+        usahaBankSaldo,
+        usahaBankCount,
+        usahaCashSaldo,
+        usahaCashCount,
         assets,
         targets,
         debts,
@@ -300,9 +316,15 @@ export function HomePanel({
               {maskAmount(usahaSaldo)}
             </div>
           )}
-          <span className="text-[12.5px] text-[#7a6c6d] tabular-nums">
-            {isLoading ? 'Memuat...' : `${usahaCount} transaksi`}
-          </span>
+          <div className="text-[12.5px] text-[#7a6c6d] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span>
+              Bank <span className="font-mono tabular-nums text-[#3a2f30]">{maskCompact(usahaBankSaldo)}</span>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              Cash <span className="font-mono tabular-nums text-[#3a2f30]">{maskCompact(usahaCashSaldo)}</span>
+            </span>
+          </div>
         </button>
 
         <button
@@ -324,9 +346,33 @@ export function HomePanel({
               {maskAmount(summary.asetTotal)}
             </div>
           )}
-          <span className="text-[12.5px] text-[#7a6c6d] tabular-nums">
-            {isLoading ? 'Memuat...' : `${assets.length} aset tercatat`}
-          </span>
+          <div className="text-[12.5px] text-[#7a6c6d] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            {isLoading ? (
+              <span>Memuat...</span>
+            ) : (
+              <>
+                <span>
+                  Pokok{' '}
+                  <span className="font-mono tabular-nums text-[#3a2f30]">
+                    {maskCompact(summary.asetPokok)}
+                  </span>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  Imbal{' '}
+                  <span
+                    className={`font-mono tabular-nums ${
+                      !hideTotalWealth && summary.asetImbalHasil > 0
+                        ? 'text-[#15803d]'
+                        : 'text-[#3a2f30]'
+                    }`}
+                  >
+                    {maskCompact(summary.asetImbalHasil)}
+                  </span>
+                </span>
+              </>
+            )}
+          </div>
         </button>
 
         <button
@@ -439,7 +485,7 @@ export function HomePanel({
               Rekap Keseluruhan
             </h2>
             <p className="text-[13px] text-[#7a6c6d] leading-snug">
-              Gabungan seluruh saldo kas, nilai pokok aset, target, utang, dan piutang Anda.
+              Gabungan seluruh saldo kas, nilai pokok dan imbal hasil aset, target, utang, dan piutang Anda.
             </p>
           </div>
           <button
@@ -479,23 +525,43 @@ export function HomePanel({
                   </td>
                 </tr>
                 <tr>
-                  <td className="py-2.5 px-3.5 font-medium">Saldo Kas Usaha</td>
-                  <td className="py-2.5 px-3.5 text-[#7a6c6d] tabular-nums">{usahaCount} transaksi</td>
+                  <td className="py-2.5 px-3.5 font-medium">Saldo Bank Usaha</td>
+                  <td className="py-2.5 px-3.5 text-[#7a6c6d] tabular-nums">{usahaBankCount} transaksi</td>
                   <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-medium">
-                    {maskAmount(usahaSaldo)}
+                    {maskAmount(usahaBankSaldo)}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-3.5 font-medium">Saldo Cash Usaha</td>
+                  <td className="py-2.5 px-3.5 text-[#7a6c6d] tabular-nums">{usahaCashCount} transaksi</td>
+                  <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-medium">
+                    {maskAmount(usahaCashSaldo)}
                   </td>
                 </tr>
                 <tr>
                   <td className="py-2.5 px-3.5 font-medium">Neraca Aset (Nilai Pokok)</td>
                   <td className="py-2.5 px-3.5 text-[#7a6c6d] tabular-nums">{assets.length} aset</td>
                   <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-medium">
-                    {maskAmount(summary.asetTotal)}
+                    {maskAmount(summary.asetPokok)}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-3.5 font-medium">Imbal Hasil Aset</td>
+                  <td className="py-2.5 px-3.5 text-[#7a6c6d] tabular-nums">
+                    {assets.filter((a) => (Number(a.imbalHasil) || 0) > 0).length} aset berimbal hasil
+                  </td>
+                  <td
+                    className={`py-2.5 px-3.5 text-right font-mono tabular-nums font-medium ${
+                      !hideTotalWealth && summary.asetImbalHasil > 0 ? 'text-[#15803d]' : ''
+                    }`}
+                  >
+                    {maskAmount(summary.asetImbalHasil)}
                   </td>
                 </tr>
                 <tr className="bg-[#faf5ef] font-semibold text-[#58111e]">
                   <td className="py-2.5 px-3.5">Total Keseluruhan Kekayaan</td>
                   <td className="py-2.5 px-3.5 text-[12.5px] font-normal text-[#7a6c6d]">
-                    Bank + Cash + Usaha + Aset
+                    Bank + Cash + Usaha + Pokok &amp; Imbal Hasil Aset
                   </td>
                   <td className="py-2.5 px-3.5 text-right font-mono tabular-nums">
                     {maskAmount(summary.totalKekayaan)}

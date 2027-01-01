@@ -69,6 +69,7 @@ export const MAX_DISPLAY_NAME_LEN = 120;
 export const MAX_PHOTO_URL_LEN = 500;
 export const MAX_DESCRIPTION_LEN = 240;
 export const MAX_AMOUNT = 999999999999;
+export const MAX_RETURN_PCT = 1000;
 export const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 export const ID_PATTERN = /^[a-zA-Z0-9_\-]+$/;
 
@@ -113,7 +114,9 @@ export const SHEET_META: Record<SheetKey, SheetMetadata> = {
   kasUsaha: {
     key: 'kasUsaha',
     label: 'Kas Usaha',
-    saldoLabel: 'Saldo Usaha',
+    saldoLabel: 'Total Saldo Usaha',
+    saldoBankLabel: 'Saldo Bank Usaha',
+    saldoCashLabel: 'Saldo Cash Usaha',
     masukLabel: 'Uang Usaha Masuk',
     keluarLabel: 'Uang Usaha Keluar',
     placeholder: 'Contoh: Penjualan produk atau beli bahan baku',
@@ -191,6 +194,8 @@ export interface AssetRecord {
   jenisAset: string;
   lokasiProduk: string;
   nilaiPokok: number;
+  imbalHasil: number;
+  imbalHasilPct: number;
   tanggalBeli: string; // YYYY-MM-DD
   tanggalJatuhTempo: string | null; // YYYY-MM-DD | null
   createdAtMs: number;
@@ -201,6 +206,8 @@ export interface AssetInput {
   jenisAset: string;
   lokasiProduk: string;
   nilaiPokok: number;
+  imbalHasil?: number;
+  imbalHasilPct?: number;
   tanggalBeli: string;
   tanggalJatuhTempo: string | null;
 }
@@ -266,6 +273,7 @@ export interface ReceivableInput {
 export interface WalletTransferRecord {
   id: string;
   ownerId: string;
+  sheet: SheetKey;
   tanggal: string; // YYYY-MM-DD
   fromWallet: WalletKey;
   toWallet: WalletKey;
@@ -276,6 +284,7 @@ export interface WalletTransferRecord {
 }
 
 export interface WalletTransferInput {
+  sheet?: SheetKey;
   tanggal: string;
   fromWallet: WalletKey;
   toWallet: WalletKey;

@@ -145,7 +145,7 @@ export function createSeedDemoStore(): DemoStore {
       tanggal: offsetDateISO(today, -9),
       keterangan: 'Penjualan produk paket A',
       category: null,
-      wallet: null,
+      wallet: 'bank',
       masuk: 4200000,
       keluar: 0,
       createdAtMs: now - 9 * 86400000,
@@ -158,7 +158,7 @@ export function createSeedDemoStore(): DemoStore {
       tanggal: offsetDateISO(today, -5),
       keterangan: 'Pembelian bahan baku & kemasan',
       category: null,
-      wallet: null,
+      wallet: 'cash',
       masuk: 0,
       keluar: 1350000,
       createdAtMs: now - 5 * 86400000,
@@ -171,7 +171,7 @@ export function createSeedDemoStore(): DemoStore {
       tanggal: offsetDateISO(today, -1),
       keterangan: 'Pesanan grosir pelanggan tetap',
       category: null,
-      wallet: null,
+      wallet: 'bank',
       masuk: 2100000,
       keluar: 0,
       createdAtMs: now - 1 * 86400000,
@@ -186,6 +186,8 @@ export function createSeedDemoStore(): DemoStore {
       jenisAset: 'Emas Batangan',
       lokasiProduk: 'Logam Mulia Antam 10 gr (Brankas Rumah)',
       nilaiPokok: 14500000,
+      imbalHasil: 1450000,
+      imbalHasilPct: 10,
       tanggalBeli: offsetDateISO(today, -180),
       tanggalJatuhTempo: null,
       createdAtMs: now - 180 * 86400000,
@@ -197,6 +199,8 @@ export function createSeedDemoStore(): DemoStore {
       jenisAset: 'Deposito',
       lokasiProduk: 'Deposito Syariah 12 Bulan',
       nilaiPokok: 10000000,
+      imbalHasil: 500000,
+      imbalHasilPct: 5,
       tanggalBeli: offsetDateISO(today, -90),
       tanggalJatuhTempo: offsetDateISO(today, 275),
       createdAtMs: now - 90 * 86400000,
@@ -308,12 +312,21 @@ export function loadDemoStore(): DemoStore {
               ? parsed.allocation
               : { ...DEFAULT_ALLOCATION },
           transactions: parsed.transactions,
-          assets: Array.isArray(parsed.assets) ? parsed.assets : [],
+          assets: Array.isArray(parsed.assets)
+            ? parsed.assets.map((asset) => ({
+                ...asset,
+                imbalHasil: Number(asset.imbalHasil) || 0,
+                imbalHasilPct: Number(asset.imbalHasilPct) || 0,
+              }))
+            : [],
           targets: Array.isArray(parsed.targets) ? parsed.targets : [],
           debts: Array.isArray(parsed.debts) ? parsed.debts : [],
           receivables: Array.isArray(parsed.receivables) ? parsed.receivables : [],
           walletTransfers: Array.isArray(parsed.walletTransfers)
-            ? parsed.walletTransfers
+            ? parsed.walletTransfers.map((tr) => ({
+                ...tr,
+                sheet: tr.sheet === 'kasUsaha' ? 'kasUsaha' : 'kasKeluarga',
+              }))
             : [],
         };
       }

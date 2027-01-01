@@ -15,6 +15,7 @@ import {
   MAX_RECEIVABLE_NAME_LEN,
   MAX_RECEIVABLE_PLAN_LEN,
   MAX_RECEIVABLE_PURPOSE_LEN,
+  MAX_RETURN_PCT,
   MAX_TARGET_NAME_LEN,
   MAX_TRANSFER_NOTE_LEN,
   ReceivableInput,
@@ -94,8 +95,7 @@ export function buildBackupPayload(
       tanggal: tx.tanggal,
       keterangan: tx.keterangan,
       category: tx.sheet === 'kasUsaha' ? null : tx.category,
-      wallet:
-        tx.sheet === 'kasUsaha' ? null : isWalletKey(tx.wallet) ? tx.wallet : 'bank',
+      wallet: isWalletKey(tx.wallet) ? tx.wallet : 'bank',
       masuk: tx.masuk,
       keluar: tx.keluar,
     })),
@@ -103,6 +103,11 @@ export function buildBackupPayload(
       jenisAset: asset.jenisAset,
       lokasiProduk: asset.lokasiProduk,
       nilaiPokok: asset.nilaiPokok,
+      imbalHasil: Math.max(0, Math.round(Number(asset.imbalHasil) || 0)),
+      imbalHasilPct: Math.max(
+        0,
+        Math.min(MAX_RETURN_PCT, Math.round((Number(asset.imbalHasilPct) || 0) * 100) / 100),
+      ),
       tanggalBeli: asset.tanggalBeli,
       tanggalJatuhTempo: asset.tanggalJatuhTempo || null,
     })),
@@ -127,6 +132,7 @@ export function buildBackupPayload(
       status: rec.status,
     })),
     walletTransfers: walletTransfers.map((tr) => ({
+      sheet: tr.sheet === 'kasUsaha' ? 'kasUsaha' : 'kasKeluarga',
       tanggal: tr.tanggal,
       fromWallet: tr.fromWallet,
       toWallet: tr.toWallet,
@@ -293,6 +299,7 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
       }
       kasKeluargaCount += 1;
     } else {
+      wallet = row.wallet === 'cash' ? 'cash' : 'bank';
       kasUsahaCount += 1;
     }
 
@@ -341,6 +348,20 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
         skippedReasons.push(`${rowLabel}: nilai pokok tidak valid.`);
         continue;
       }
+      const rawImbal = row.imbalHasil === undefined || row.imbalHasil === null ? 0 : Number(row.imbalHasil);
+      const imbalHasil = Number.isFinite(rawImbal) ? Math.round(rawImbal) : 0;
+      if (!Number.isFinite(imbalHasil) || imbalHasil < 0 || imbalHasil > MAX_AMOUNT) {
+        assetSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: nilai imbal hasil tidak valid.`);
+        continue;
+      }
+      const rawPct = row.imbalHasilPct === undefined || row.imbalHasilPct === null ? 0 : Number(row.imbalHasilPct);
+      const imbalHasilPct = Number.isFinite(rawPct) ? Math.round(rawPct * 100) / 100 : 0;
+      if (!Number.isFinite(imbalHasilPct) || imbalHasilPct < 0 || imbalHasilPct > MAX_RETURN_PCT) {
+        assetSkippedCount += 1;
+        skippedReasons.push(`${rowLabel}: persentase imbal hasil tidak valid.`);
+        continue;
+      }
       const tanggalBeli = String(row.tanggalBeli || '').trim();
       if (!isValidCalendarDate(tanggalBeli)) {
         assetSkippedCount += 1;
@@ -362,6 +383,8 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
         jenisAset,
         lokasiProduk,
         nilaiPokok,
+        imbalHasil,
+        imbalHasilPct,
         tanggalBeli,
         tanggalJatuhTempo,
       });
@@ -586,7 +609,10 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
         .trim()
         .slice(0, MAX_TRANSFER_NOTE_LEN);
 
+      const sheet: SheetKey = row.sheet === 'kasUsaha' ? 'kasUsaha' : 'kasKeluarga';
+
       validTransfers.push({
+        sheet,
         tanggal,
         fromWallet,
         toWallet,

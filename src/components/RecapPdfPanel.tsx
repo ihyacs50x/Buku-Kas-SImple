@@ -35,8 +35,6 @@ export function RecapPdfPanel({
     type: '' | 'error' | 'success';
   }>({ text: '', type: '' });
 
-  const isKeluarga = activeSheet === 'kasKeluarga';
-
   const recap = useMemo(() => {
     const start = startDate.trim();
     const end = endDate.trim();
@@ -81,13 +79,13 @@ export function RecapPdfPanel({
         keluar += r.keluar;
       }
     }
-    const transfersUpToEnd = isKeluarga
-      ? walletTransfers.filter((tr) => tr.tanggal <= end)
-      : [];
+    const transfersUpToEnd = walletTransfers.filter(
+      (tr) =>
+        (tr.sheet === 'kasUsaha' ? 'kasUsaha' : 'kasKeluarga') === activeSheet &&
+        tr.tanggal <= end,
+    );
     const last = filtered.length > 0 ? filtered[filtered.length - 1] : null;
-    const walletTotals = isKeluarga
-      ? computeWalletBalances(upToEnd, transfersUpToEnd)
-      : { bankSaldo: 0, cashSaldo: 0 };
+    const walletTotals = computeWalletBalances(upToEnd, transfersUpToEnd, activeSheet);
 
     return {
       valid: true,
@@ -100,7 +98,7 @@ export function RecapPdfPanel({
       bankSaldo: walletTotals.bankSaldo,
       cashSaldo: walletTotals.cashSaldo,
     };
-  }, [rows, walletTransfers, startDate, endDate, isKeluarga]);
+  }, [rows, walletTransfers, startDate, endDate, activeSheet]);
 
   const handleDownload = () => {
     if (!recap.valid) {
@@ -126,12 +124,10 @@ export function RecapPdfPanel({
           selisih: recap.selisih,
           saldoAkhir: recap.saldoAkhir,
         },
-        walletSummary: isKeluarga
-          ? {
-              bankSaldo: recap.bankSaldo,
-              cashSaldo: recap.cashSaldo,
-            }
-          : undefined,
+        walletSummary: {
+          bankSaldo: recap.bankSaldo,
+          cashSaldo: recap.cashSaldo,
+        },
       });
       setStatusMessage({ text: `PDF berhasil diunduh: ${fileName}`, type: 'success' });
     } catch (err) {
@@ -253,30 +249,26 @@ export function RecapPdfPanel({
                 {formatRupiah(recap.selisih)}
               </strong>
             </span>
-            {isKeluarga && (
-              <>
-                <span>
-                  Saldo Bank{' '}
-                  <strong
-                    className={`font-mono tabular-nums font-semibold ${
-                      recap.bankSaldo < 0 ? 'text-[#c81e1e]' : 'text-[#1f1718]'
-                    }`}
-                  >
-                    {formatRupiah(recap.bankSaldo)}
-                  </strong>
-                </span>
-                <span>
-                  Saldo Cash{' '}
-                  <strong
-                    className={`font-mono tabular-nums font-semibold ${
-                      recap.cashSaldo < 0 ? 'text-[#c81e1e]' : 'text-[#1f1718]'
-                    }`}
-                  >
-                    {formatRupiah(recap.cashSaldo)}
-                  </strong>
-                </span>
-              </>
-            )}
+            <span>
+              Saldo Bank{' '}
+              <strong
+                className={`font-mono tabular-nums font-semibold ${
+                  recap.bankSaldo < 0 ? 'text-[#c81e1e]' : 'text-[#1f1718]'
+                }`}
+              >
+                {formatRupiah(recap.bankSaldo)}
+              </strong>
+            </span>
+            <span>
+              Saldo Cash{' '}
+              <strong
+                className={`font-mono tabular-nums font-semibold ${
+                  recap.cashSaldo < 0 ? 'text-[#c81e1e]' : 'text-[#1f1718]'
+                }`}
+              >
+                {formatRupiah(recap.cashSaldo)}
+              </strong>
+            </span>
           </div>
         </div>
 

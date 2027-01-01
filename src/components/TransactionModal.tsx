@@ -137,7 +137,7 @@ export function TransactionModal({
         tanggal: cleanDate,
         keterangan: cleanKet,
         category: finalCategory,
-        wallet: isKeluarga ? wallet : null,
+        wallet,
         masuk,
         keluar,
       });
@@ -245,33 +245,31 @@ export function TransactionModal({
                   className="w-full h-10 pl-9 pr-3 bg-white border border-[#d6cbc4] rounded-lg text-right font-mono tabular-nums text-sm text-[#1f1718] outline-none hover:border-[#b9aba2] focus:border-[#6b1122] focus:ring-3 focus:ring-[#6b1122]/15"
                 />
               </div>
-              {isKeluarga && (
-                <div
-                  role="radiogroup"
-                  aria-label="Pilih tujuan saldo uang keluarga masuk"
-                  className="grid grid-cols-2 gap-1 p-1 bg-[#f2ebe5] border border-[#e7dfd8] rounded-lg mt-0.5"
-                >
-                  {WALLET_OPTIONS.map((opt) => {
-                    const selected = wallet === opt.key;
-                    return (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        onClick={() => setWallet(opt.key)}
-                        className={`min-h-[34px] px-2 py-1 rounded-[6px] border text-[12px] leading-tight cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/25 ${
-                          selected
-                            ? 'bg-white text-[#58111e] border-[#dfd4cb] font-semibold shadow-xs'
-                            : 'bg-transparent text-[#5c4f50] border-transparent font-medium hover:text-[#1f1718]'
-                        }`}
-                      >
-                        Ke {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+              <div
+                role="radiogroup"
+                aria-label={`Pilih tujuan saldo ${isKeluarga ? 'uang keluarga' : 'uang usaha'} masuk`}
+                className="grid grid-cols-2 gap-1 p-1 bg-[#f2ebe5] border border-[#e7dfd8] rounded-lg mt-0.5"
+              >
+                {WALLET_OPTIONS.map((opt) => {
+                  const selected = wallet === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setWallet(opt.key)}
+                      className={`min-h-[34px] px-2 py-1 rounded-[6px] border text-[12px] leading-tight cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/25 ${
+                        selected
+                          ? 'bg-white text-[#58111e] border-[#dfd4cb] font-semibold shadow-xs'
+                          : 'bg-transparent text-[#5c4f50] border-transparent font-medium hover:text-[#1f1718]'
+                      }`}
+                    >
+                      Ke {getWalletLabel(opt.key, transaction.sheet)}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -302,40 +300,41 @@ export function TransactionModal({
                   className="w-full h-10 pl-9 pr-3 bg-white border border-[#d6cbc4] rounded-lg text-right font-mono tabular-nums text-sm text-[#1f1718] outline-none hover:border-[#b9aba2] focus:border-[#6b1122] focus:ring-3 focus:ring-[#6b1122]/15"
                 />
               </div>
-              {isKeluarga && (
-                <div
-                  role="radiogroup"
-                  aria-label="Pilih sumber saldo uang keluarga keluar"
-                  className="grid grid-cols-2 gap-1 p-1 bg-[#f2ebe5] border border-[#e7dfd8] rounded-lg mt-0.5"
-                >
-                  {WALLET_OPTIONS.map((opt) => {
-                    const selected = wallet === opt.key;
-                    return (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        onClick={() => setWallet(opt.key)}
-                        className={`min-h-[34px] px-2 py-1 rounded-[6px] border text-[12px] leading-tight cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/25 ${
-                          selected
-                            ? 'bg-white text-[#58111e] border-[#dfd4cb] font-semibold shadow-xs'
-                            : 'bg-transparent text-[#5c4f50] border-transparent font-medium hover:text-[#1f1718]'
-                        }`}
-                      >
-                        Dari {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+              <div
+                role="radiogroup"
+                aria-label={`Pilih sumber saldo ${isKeluarga ? 'uang keluarga' : 'uang usaha'} keluar`}
+                className="grid grid-cols-2 gap-1 p-1 bg-[#f2ebe5] border border-[#e7dfd8] rounded-lg mt-0.5"
+              >
+                {WALLET_OPTIONS.map((opt) => {
+                  const selected = wallet === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setWallet(opt.key)}
+                      className={`min-h-[34px] px-2 py-1 rounded-[6px] border text-[12px] leading-tight cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#6b1122]/25 ${
+                        selected
+                          ? 'bg-white text-[#58111e] border-[#dfd4cb] font-semibold shadow-xs'
+                          : 'bg-transparent text-[#5c4f50] border-transparent font-medium hover:text-[#1f1718]'
+                      }`}
+                    >
+                      Dari {getWalletLabel(opt.key, transaction.sheet)}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
-          {isKeluarga && masukVal > 0 && keluarVal > 0 && (
+          {masukVal > 0 && keluarVal > 0 && (
             <p className="text-[12.5px] text-[#7a6c6d] -mt-2 leading-snug">
               Catatan gabungan ini menggunakan satu sumber saldo:{' '}
-              <span className="font-medium text-[#4a3e3f]">{getWalletLabel(wallet)}</span>.
+              <span className="font-medium text-[#4a3e3f]">
+                {getWalletLabel(wallet, transaction.sheet)}
+              </span>
+              .
             </p>
           )}
 
