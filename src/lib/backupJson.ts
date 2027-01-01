@@ -36,6 +36,8 @@ import {
   isValidAllocationRatios,
   isValidCalendarDate,
   isWalletKey,
+  normalizeAssetReturnPeriod,
+  normalizeAssetReturnType,
   parseCategoryFromText,
 } from './format';
 
@@ -108,6 +110,8 @@ export function buildBackupPayload(
         0,
         Math.min(MAX_RETURN_PCT, Math.round((Number(asset.imbalHasilPct) || 0) * 100) / 100),
       ),
+      imbalHasilTipe: normalizeAssetReturnType(asset.imbalHasilTipe),
+      imbalHasilPeriode: normalizeAssetReturnPeriod(asset.imbalHasilPeriode),
       tanggalBeli: asset.tanggalBeli,
       tanggalJatuhTempo: asset.tanggalJatuhTempo || null,
     })),
@@ -362,6 +366,8 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
         skippedReasons.push(`${rowLabel}: persentase imbal hasil tidak valid.`);
         continue;
       }
+      const imbalHasilTipe = normalizeAssetReturnType(row.imbalHasilTipe);
+      const imbalHasilPeriode = normalizeAssetReturnPeriod(row.imbalHasilPeriode);
       const tanggalBeli = String(row.tanggalBeli || '').trim();
       if (!isValidCalendarDate(tanggalBeli)) {
         assetSkippedCount += 1;
@@ -385,6 +391,8 @@ export function parseBackupJson(rawText: string): ParsedBackupPreview {
         nilaiPokok,
         imbalHasil,
         imbalHasilPct,
+        imbalHasilTipe,
+        imbalHasilPeriode,
         tanggalBeli,
         tanggalJatuhTempo,
       });

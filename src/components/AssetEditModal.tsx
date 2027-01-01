@@ -1,14 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import {
+  ASSET_RETURN_PERIOD_OPTIONS,
   AssetInput,
   AssetRecord,
+  AssetReturnPeriod,
+  AssetReturnType,
   MAX_ASSET_LOCATION_LEN,
   MAX_ASSET_TYPE_LEN,
 } from '../types/cashbook';
 import {
   formatMoneyDigits,
   formatReturnPctInput,
+  formatRupiah,
+  normalizeAssetReturnPeriod,
+  normalizeAssetReturnType,
   parseMoneyDigits,
   parseReturnPct,
   sanitizeReturnPctText,
@@ -26,6 +32,8 @@ export function AssetEditModal({ asset, onClose, onSave }: AssetEditModalProps) 
   const [nilaiText, setNilaiText] = useState('');
   const [imbalText, setImbalText] = useState('');
   const [imbalPctText, setImbalPctText] = useState('');
+  const [imbalTipe, setImbalTipe] = useState<AssetReturnType>('untung');
+  const [imbalPeriode, setImbalPeriode] = useState<AssetReturnPeriod>('total');
   const [lastImbalEdited, setLastImbalEdited] = useState<'amount' | 'pct' | null>(null);
   const [tanggalBeli, setTanggalBeli] = useState('');
   const [tanggalJatuhTempo, setTanggalJatuhTempo] = useState('');
@@ -41,6 +49,8 @@ export function AssetEditModal({ asset, onClose, onSave }: AssetEditModalProps) 
     const pctVal = Number(asset.imbalHasilPct) || 0;
     setImbalText(imbalVal > 0 ? formatMoneyDigits(String(imbalVal)) : '');
     setImbalPctText(pctVal > 0 ? formatReturnPctInput(pctVal) : '');
+    setImbalTipe(normalizeAssetReturnType(asset.imbalHasilTipe));
+    setImbalPeriode(normalizeAssetReturnPeriod(asset.imbalHasilPeriode));
     setLastImbalEdited(imbalVal > 0 ? 'amount' : pctVal > 0 ? 'pct' : null);
     setTanggalBeli(asset.tanggalBeli);
     setTanggalJatuhTempo(asset.tanggalJatuhTempo || '');
@@ -141,6 +151,8 @@ export function AssetEditModal({ asset, onClose, onSave }: AssetEditModalProps) 
         nilaiPokok,
         imbalHasil,
         imbalHasilPct,
+        imbalHasilTipe: imbalTipe,
+        imbalHasilPeriode: imbalPeriode,
         tanggalBeli: cleanBeli,
         tanggalJatuhTempo: cleanDue || null,
       });
@@ -286,6 +298,82 @@ export function AssetEditModal({ asset, onClose, onSave }: AssetEditModalProps) 
                 </span>
               </div>
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
+            <div className="flex flex-col gap-1.5 min-w-0">
+              <span className="text-[13px] font-medium text-[#5c4f50]">Tipe Imbal Hasil</span>
+              <div
+                role="group"
+                aria-label="Tipe imbal hasil"
+                className="inline-flex w-full items-center p-0.5 h-11 sm:h-10 rounded-lg bg-[#efe7df] border border-[#dfd4cb]"
+              >
+                <button
+                  type="button"
+                  onClick={() => setImbalTipe('untung')}
+                  aria-pressed={imbalTipe === 'untung'}
+                  className={`flex-1 h-full rounded-[6px] text-[13px] font-semibold cursor-pointer transition-colors ${
+                    imbalTipe === 'untung'
+                      ? 'bg-white text-[#15803d] shadow-xs'
+                      : 'text-[#5c4f50] hover:text-[#1f1718]'
+                  }`}
+                >
+                  Untung (+)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImbalTipe('rugi')}
+                  aria-pressed={imbalTipe === 'rugi'}
+                  className={`flex-1 h-full rounded-[6px] text-[13px] font-semibold cursor-pointer transition-colors ${
+                    imbalTipe === 'rugi'
+                      ? 'bg-white text-[#c81e1e] shadow-xs'
+                      : 'text-[#5c4f50] hover:text-[#1f1718]'
+                  }`}
+                >
+                  Rugi (−)
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5 min-w-0">
+              <label htmlFor="editImbalHasilPeriode" className="text-[13px] font-medium text-[#5c4f50]">
+                Periode Imbal Hasil
+              </label>
+              <select
+                id="editImbalHasilPeriode"
+                value={imbalPeriode}
+                onChange={(e) => setImbalPeriode(e.target.value as AssetReturnPeriod)}
+                className="w-full h-11 sm:h-10 px-3 bg-white border border-[#d6cbc4] rounded-lg text-sm text-[#1f1718] outline-none hover:border-[#b9aba2] focus:border-[#6b1122] focus:ring-3 focus:ring-[#6b1122]/15 cursor-pointer"
+              >
+                {ASSET_RETURN_PERIOD_OPTIONS.map((opt) => (
+                  <option key={opt.key} value={opt.key}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg bg-[#f9f4ef] border border-[#e7dfd8] text-[13px]">
+            <span className="text-[#5c4f50] font-medium">
+              Nilai Investasi ({imbalTipe === 'rugi' ? 'Modal − Rugi' : 'Modal + Untung'})
+            </span>
+            <strong
+              className={`font-mono tabular-nums text-[14.5px] font-semibold ${
+                parseMoneyDigits(nilaiText) + (imbalTipe === 'rugi' ? -parseMoneyDigits(imbalText) : parseMoneyDigits(imbalText)) < 0
+                  ? 'text-[#c81e1e]'
+                  : parseMoneyDigits(imbalText) > 0
+                    ? imbalTipe === 'rugi'
+                      ? 'text-[#c81e1e]'
+                      : 'text-[#15803d]'
+                    : 'text-[#1f1718]'
+              }`}
+            >
+              {formatRupiah(
+                parseMoneyDigits(nilaiText) +
+                  (imbalTipe === 'rugi' ? -parseMoneyDigits(imbalText) : parseMoneyDigits(imbalText)),
+              )}
+            </strong>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">

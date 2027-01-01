@@ -1,7 +1,16 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { AssetRecord } from '../types/cashbook';
-import { formatDateDisplay, formatReturnPct, formatRupiah } from '../lib/format';
+import {
+  formatDateDisplay,
+  formatReturnPct,
+  formatRupiah,
+  formatSignedRupiah,
+  getAssetPeriodLabel,
+  getNilaiInvestasi,
+  getSignedImbalHasil,
+  normalizeAssetReturnType,
+} from '../lib/format';
 
 interface AssetDeleteConfirmModalProps {
   asset: AssetRecord | null;
@@ -73,11 +82,11 @@ export function AssetDeleteConfirmModal({
 
         <div className="p-5 flex flex-col gap-4">
           <p className="text-sm text-[#5c4f50] leading-relaxed">
-            Aset ini akan dihapus permanen dari <strong>Neraca Aset</strong> dan total nilai aset
+            Aset ini akan dihapus permanen dari <strong>Neraca Aset</strong> dan total nilai investasi
             akan dihitung ulang otomatis.
           </p>
 
-          <div className="rounded-lg bg-[#f4eee9] border border-[#e7dfd8] px-3.5 py-3 text-sm space-y-1">
+          <div className="rounded-lg bg-[#f4eee9] border border-[#e7dfd8] px-3.5 py-3 text-sm space-y-1.5">
             <div className="font-semibold text-[#1f1718] break-words">
               {asset.jenisAset}
             </div>
@@ -85,17 +94,30 @@ export function AssetDeleteConfirmModal({
               {asset.lokasiProduk}
             </div>
             <div className="text-xs text-[#5c4f50] font-mono tabular-nums flex flex-wrap gap-x-3 gap-y-1 pt-0.5">
-              <span className="font-semibold text-[#1f1718]">
-                {formatRupiah(asset.nilaiPokok)}
+              <span className="font-medium text-[#1f1718]">
+                Modal: {formatRupiah(asset.nilaiPokok)}
               </span>
               {((Number(asset.imbalHasil) || 0) > 0 || (Number(asset.imbalHasilPct) || 0) > 0) && (
-                <span className="font-semibold text-[#15803d]">
-                  Imbal hasil +{formatRupiah(Number(asset.imbalHasil) || 0)}
+                <span
+                  className={`font-semibold ${
+                    normalizeAssetReturnType(asset.imbalHasilTipe) === 'rugi'
+                      ? 'text-[#c81e1e]'
+                      : 'text-[#15803d]'
+                  }`}
+                >
+                  {formatSignedRupiah(getSignedImbalHasil(asset))}
                   {(Number(asset.imbalHasilPct) || 0) > 0
                     ? ` (${formatReturnPct(Number(asset.imbalHasilPct) || 0)})`
                     : ''}
+                  {' · '}
+                  {getAssetPeriodLabel(asset.imbalHasilPeriode)}
                 </span>
               )}
+              <span className="font-semibold text-[#58111e]">
+                Nilai Investasi: {formatRupiah(getNilaiInvestasi(asset))}
+              </span>
+            </div>
+            <div className="text-xs text-[#7a6c6d] font-mono tabular-nums flex flex-wrap gap-x-3 gap-y-0.5">
               <span>Beli: {formatDateDisplay(asset.tanggalBeli)}</span>
               {asset.tanggalJatuhTempo && (
                 <span>Jatuh tempo: {formatDateDisplay(asset.tanggalJatuhTempo)}</span>

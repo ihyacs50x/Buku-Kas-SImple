@@ -55,6 +55,14 @@ service cloud.firestore {
       return (val is int || val is float) && val >= 0 && val <= 1000;
     }
 
+    function isValidAssetReturnType(val) {
+      return val is string && val in ['untung', 'rugi'];
+    }
+
+    function isValidAssetReturnPeriod(val) {
+      return val is string && val in ['total', 'bulanan', 'triwulan', 'semester', 'tahunan'];
+    }
+
     function isValidCategory(val) {
       return val == null || val in ['donates', 'invests', 'wants', 'needs'];
     }
@@ -115,8 +123,8 @@ service cloud.firestore {
     }
 
     function isValidAsset(data, userId) {
-      return data.keys().hasAll(['ownerId', 'jenisAset', 'lokasiProduk', 'nilaiPokok', 'imbalHasil', 'imbalHasilPct', 'tanggalBeli', 'tanggalJatuhTempo', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'jenisAset', 'lokasiProduk', 'nilaiPokok', 'imbalHasil', 'imbalHasilPct', 'tanggalBeli', 'tanggalJatuhTempo', 'createdAt', 'updatedAt'])
+      return data.keys().hasAll(['ownerId', 'jenisAset', 'lokasiProduk', 'nilaiPokok', 'imbalHasil', 'imbalHasilPct', 'imbalHasilTipe', 'imbalHasilPeriode', 'tanggalBeli', 'tanggalJatuhTempo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'jenisAset', 'lokasiProduk', 'nilaiPokok', 'imbalHasil', 'imbalHasilPct', 'imbalHasilTipe', 'imbalHasilPeriode', 'tanggalBeli', 'tanggalJatuhTempo', 'createdAt', 'updatedAt'])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
         && data.ownerId == userId
@@ -125,6 +133,8 @@ service cloud.firestore {
         && isValidAmount(data.nilaiPokok)
         && isValidAmount(data.imbalHasil)
         && isValidReturnPct(data.imbalHasilPct)
+        && isValidAssetReturnType(data.imbalHasilTipe)
+        && isValidAssetReturnPeriod(data.imbalHasilPeriode)
         && isValidDate(data.tanggalBeli)
         && isValidOptionalDate(data.tanggalJatuhTempo)
         && data.createdAt is timestamp
@@ -290,7 +300,7 @@ service cloud.firestore {
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['jenisAset', 'lokasiProduk', 'nilaiPokok', 'imbalHasil', 'imbalHasilPct', 'tanggalBeli', 'tanggalJatuhTempo', 'updatedAt']);
+          && incoming().diff(existing()).affectedKeys().hasOnly(['jenisAset', 'lokasiProduk', 'nilaiPokok', 'imbalHasil', 'imbalHasilPct', 'imbalHasilTipe', 'imbalHasilPeriode', 'tanggalBeli', 'tanggalJatuhTempo', 'updatedAt']);
 
         allow delete: if isVerified() && isValidId(userId) && isValidId(assetId) && isOwner(userId);
       }

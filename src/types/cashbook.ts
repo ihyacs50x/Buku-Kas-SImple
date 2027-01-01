@@ -188,6 +188,36 @@ export const SETTLEMENT_STATUS_LABELS: Record<SettlementStatus, string> = {
   lunas: 'Lunas',
 };
 
+export type AssetReturnType = 'untung' | 'rugi';
+
+export type AssetReturnPeriod = 'total' | 'bulanan' | 'triwulan' | 'semester' | 'tahunan';
+
+export const VALID_ASSET_RETURN_TYPES: readonly AssetReturnType[] = ['untung', 'rugi'];
+
+export const VALID_ASSET_RETURN_PERIODS: readonly AssetReturnPeriod[] = [
+  'total',
+  'bulanan',
+  'triwulan',
+  'semester',
+  'tahunan',
+];
+
+export const ASSET_RETURN_PERIOD_LABELS: Record<AssetReturnPeriod, string> = {
+  total: 'Total',
+  bulanan: 'Per Bulan',
+  triwulan: 'Per 3 Bulan',
+  semester: 'Per 6 Bulan',
+  tahunan: 'Per Tahun',
+};
+
+export const ASSET_RETURN_PERIOD_OPTIONS: ReadonlyArray<{
+  key: AssetReturnPeriod;
+  label: string;
+}> = VALID_ASSET_RETURN_PERIODS.map((key) => ({
+  key,
+  label: ASSET_RETURN_PERIOD_LABELS[key],
+}));
+
 export interface AssetRecord {
   id: string;
   ownerId: string;
@@ -196,6 +226,8 @@ export interface AssetRecord {
   nilaiPokok: number;
   imbalHasil: number;
   imbalHasilPct: number;
+  imbalHasilTipe: AssetReturnType;
+  imbalHasilPeriode: AssetReturnPeriod;
   tanggalBeli: string; // YYYY-MM-DD
   tanggalJatuhTempo: string | null; // YYYY-MM-DD | null
   createdAtMs: number;
@@ -208,6 +240,8 @@ export interface AssetInput {
   nilaiPokok: number;
   imbalHasil?: number;
   imbalHasilPct?: number;
+  imbalHasilTipe?: AssetReturnType;
+  imbalHasilPeriode?: AssetReturnPeriod;
   tanggalBeli: string;
   tanggalJatuhTempo: string | null;
 }

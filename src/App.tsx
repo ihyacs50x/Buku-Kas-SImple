@@ -110,6 +110,8 @@ import {
   isAllocationCategory,
   isValidAllocationRatios,
   isWalletKey,
+  normalizeAssetReturnPeriod,
+  normalizeAssetReturnType,
   sortAndComputeBalances,
 } from './lib/format';
 import { LoginView } from './components/LoginView';
@@ -481,6 +483,8 @@ export default function App() {
             nilaiPokok: Number(d.nilaiPokok) || 0,
             imbalHasil: Number(d.imbalHasil) || 0,
             imbalHasilPct: Number(d.imbalHasilPct) || 0,
+            imbalHasilTipe: normalizeAssetReturnType(d.imbalHasilTipe),
+            imbalHasilPeriode: normalizeAssetReturnPeriod(d.imbalHasilPeriode),
             tanggalBeli: String(d.tanggalBeli || ''),
             tanggalJatuhTempo:
               typeof d.tanggalJatuhTempo === 'string' && d.tanggalJatuhTempo.trim()

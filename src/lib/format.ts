@@ -1,12 +1,17 @@
 import {
   ALLOC_CATEGORIES,
+  ASSET_RETURN_PERIOD_LABELS,
   AllocationCategoryKey,
   AllocationCategoryMeta,
   AllocationRatios,
+  AssetRecord,
+  AssetReturnPeriod,
+  AssetReturnType,
   DATE_PATTERN,
   SheetKey,
   TransactionRecord,
   TransactionWithBalance,
+  VALID_ASSET_RETURN_PERIODS,
   VALID_CATEGORIES,
   VALID_WALLETS,
   WalletKey,
@@ -91,6 +96,47 @@ export function parseReturnPct(raw: string | number | undefined | null): number 
   const num = Number(text);
   if (!Number.isFinite(num) || num < 0) return 0;
   return Math.min(Math.round(num * 100) / 100, 1000);
+}
+
+export function normalizeAssetReturnType(value: unknown): AssetReturnType {
+  return value === 'rugi' ? 'rugi' : 'untung';
+}
+
+export function normalizeAssetReturnPeriod(value: unknown): AssetReturnPeriod {
+  if (
+    typeof value === 'string' &&
+    (VALID_ASSET_RETURN_PERIODS as readonly string[]).includes(value)
+  ) {
+    return value as AssetReturnPeriod;
+  }
+  return 'total';
+}
+
+export function getAssetPeriodLabel(value: unknown): string {
+  return ASSET_RETURN_PERIOD_LABELS[normalizeAssetReturnPeriod(value)];
+}
+
+export function getSignedImbalHasil(
+  asset: Pick<AssetRecord, 'imbalHasil'> & { imbalHasilTipe?: AssetReturnType | string | null },
+): number {
+  const amount = Math.max(0, Math.round(Number(asset.imbalHasil) || 0));
+  if (amount === 0) return 0;
+  return normalizeAssetReturnType(asset.imbalHasilTipe) === 'rugi' ? -amount : amount;
+}
+
+export function getNilaiInvestasi(
+  asset: Pick<AssetRecord, 'nilaiPokok' | 'imbalHasil'> & {
+    imbalHasilTipe?: AssetReturnType | string | null;
+  },
+): number {
+  return (Math.round(Number(asset.nilaiPokok) || 0)) + getSignedImbalHasil(asset);
+}
+
+export function formatSignedRupiah(amount: number): string {
+  const n = Math.round(Number(amount) || 0);
+  if (n > 0) return `+${formatRupiah(n)}`;
+  if (n < 0) return `-${formatRupiah(Math.abs(n))}`;
+  return formatRupiah(0);
 }
 
 export function getTodayLocalISO(): string {

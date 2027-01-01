@@ -16,7 +16,12 @@ import {
   WalletTransferInput,
   WalletTransferRecord,
 } from '../types/cashbook';
-import { getTodayLocalISO, isValidAllocationRatios } from './format';
+import {
+  getTodayLocalISO,
+  isValidAllocationRatios,
+  normalizeAssetReturnPeriod,
+  normalizeAssetReturnType,
+} from './format';
 import {
   normalizeSettlementStatus,
   validateAndSanitizeAsset,
@@ -188,6 +193,8 @@ export function createSeedDemoStore(): DemoStore {
       nilaiPokok: 14500000,
       imbalHasil: 1450000,
       imbalHasilPct: 10,
+      imbalHasilTipe: 'untung',
+      imbalHasilPeriode: 'total',
       tanggalBeli: offsetDateISO(today, -180),
       tanggalJatuhTempo: null,
       createdAtMs: now - 180 * 86400000,
@@ -201,6 +208,8 @@ export function createSeedDemoStore(): DemoStore {
       nilaiPokok: 10000000,
       imbalHasil: 500000,
       imbalHasilPct: 5,
+      imbalHasilTipe: 'untung',
+      imbalHasilPeriode: 'tahunan',
       tanggalBeli: offsetDateISO(today, -90),
       tanggalJatuhTempo: offsetDateISO(today, 275),
       createdAtMs: now - 90 * 86400000,
@@ -317,6 +326,8 @@ export function loadDemoStore(): DemoStore {
                 ...asset,
                 imbalHasil: Number(asset.imbalHasil) || 0,
                 imbalHasilPct: Number(asset.imbalHasilPct) || 0,
+                imbalHasilTipe: normalizeAssetReturnType(asset.imbalHasilTipe),
+                imbalHasilPeriode: normalizeAssetReturnPeriod(asset.imbalHasilPeriode),
               }))
             : [],
           targets: Array.isArray(parsed.targets) ? parsed.targets : [],

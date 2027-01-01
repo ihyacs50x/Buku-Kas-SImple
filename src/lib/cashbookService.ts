@@ -46,6 +46,8 @@ import {
   isValidAllocationRatios,
   isValidCalendarDate,
   isWalletKey,
+  normalizeAssetReturnPeriod,
+  normalizeAssetReturnType,
   parseCategoryFromText,
 } from './format';
 import { db, handleFirestoreError, OperationType } from './firebase';
@@ -318,6 +320,8 @@ export function validateAndSanitizeAsset(input: AssetInput): Required<AssetInput
   const nilaiPokok = sanitizeAmount(input.nilaiPokok);
   const imbalHasil = sanitizeAmount(input.imbalHasil ?? 0);
   const imbalHasilPct = sanitizeReturnPctValue(input.imbalHasilPct ?? 0);
+  const imbalHasilTipe = normalizeAssetReturnType(input.imbalHasilTipe);
+  const imbalHasilPeriode = normalizeAssetReturnPeriod(input.imbalHasilPeriode);
   const tanggalBeli = String(input.tanggalBeli || '').trim();
   if (!isValidCalendarDate(tanggalBeli)) {
     throw new Error('Format tanggal beli tidak valid.');
@@ -338,6 +342,8 @@ export function validateAndSanitizeAsset(input: AssetInput): Required<AssetInput
     nilaiPokok,
     imbalHasil,
     imbalHasilPct,
+    imbalHasilTipe,
+    imbalHasilPeriode,
     tanggalBeli,
     tanggalJatuhTempo,
   };
@@ -355,6 +361,8 @@ export async function createAsset(uid: string, input: AssetInput): Promise<strin
       nilaiPokok: clean.nilaiPokok,
       imbalHasil: clean.imbalHasil,
       imbalHasilPct: clean.imbalHasilPct,
+      imbalHasilTipe: clean.imbalHasilTipe,
+      imbalHasilPeriode: clean.imbalHasilPeriode,
       tanggalBeli: clean.tanggalBeli,
       tanggalJatuhTempo: clean.tanggalJatuhTempo,
       createdAt: serverTimestamp(),
@@ -381,6 +389,8 @@ export async function updateAsset(
       nilaiPokok: clean.nilaiPokok,
       imbalHasil: clean.imbalHasil,
       imbalHasilPct: clean.imbalHasilPct,
+      imbalHasilTipe: clean.imbalHasilTipe,
+      imbalHasilPeriode: clean.imbalHasilPeriode,
       tanggalBeli: clean.tanggalBeli,
       tanggalJatuhTempo: clean.tanggalJatuhTempo,
       updatedAt: serverTimestamp(),
@@ -933,6 +943,8 @@ export async function importBackupBatch(
             nilaiPokok: clean.nilaiPokok,
             imbalHasil: clean.imbalHasil,
             imbalHasilPct: clean.imbalHasilPct,
+            imbalHasilTipe: clean.imbalHasilTipe,
+            imbalHasilPeriode: clean.imbalHasilPeriode,
             tanggalBeli: clean.tanggalBeli,
             tanggalJatuhTempo: clean.tanggalJatuhTempo,
             createdAt: serverTimestamp(),

@@ -181,6 +181,16 @@
           "type": "number",
           "description": "Persentase imbal hasil aset (>= 0 dan <= 1000)."
         },
+        "imbalHasilTipe": {
+          "type": "string",
+          "enum": ["untung", "rugi"],
+          "description": "Tipe imbal hasil aset ('untung' menambah nilai investasi, 'rugi' mengurangi nilai investasi)."
+        },
+        "imbalHasilPeriode": {
+          "type": "string",
+          "enum": ["total", "bulanan", "triwulan", "semester", "tahunan"],
+          "description": "Periode imbal hasil aset."
+        },
         "tanggalBeli": {
           "type": "string",
           "minLength": 10,
@@ -213,6 +223,8 @@
         "nilaiPokok",
         "imbalHasil",
         "imbalHasilPct",
+        "imbalHasilTipe",
+        "imbalHasilPeriode",
         "tanggalBeli",
         "tanggalJatuhTempo",
         "createdAt",
